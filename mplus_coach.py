@@ -304,6 +304,48 @@ STR = {
     'sum_worst': ('Найгірший пул: №%d %s (%s)', 'Worst pull: #%d %s (%s)', 'Schlechtester Pull: #%d %s (%s)', 'Pull peggiore: n.%d %s (%s)', 'Pire pull : n°%d %s (%s)', '最差一波：#%d %s（%s）', 'Худший пулл: №%d %s (%s)'),
     'sum_none': ('Помилок, що коштували бали, немає.', 'No mistakes that cost points.', 'Keine Fehler, die Punkte gekostet haben.', 'Nessun errore che abbia fatto perdere punti.', 'Aucune erreur coûteuse en points.', '没有扣分的失误。', 'Ошибок, которые стоили баллов, нет.'),
     'sum_deaths_title': ('Смерті за ключ', 'Deaths in the key', 'Tode im Schlüssel', 'Morti nella chiave', 'Morts dans la clé', '本次钥石的死亡', 'Смерти за ключ'),
+    'role_T': ('Танк', 'Tank', 'Tank', 'Tank', 'Tank', '坦克', 'Танк'),
+    'role_H': ('Лікар', 'Healer', 'Heiler', 'Guaritore', 'Soigneur', '治疗', 'Лекарь'),
+    'role_D': ('Шкода', 'Damage', 'Schaden', 'Danni', 'Dégâts', '输出', 'Урон'),
+    'you': ('ти', 'you', 'du', 'tu', 'toi', '你', 'ты'),
+    'sum_sub': ('M+ Coach · %s', 'M+ Coach · %s', 'M+ Coach · %s', 'M+ Coach · %s', 'M+ Coach · %s', 'M+ Coach · %s', 'M+ Coach · %s'),
+    'sum_link': ('Натискання на назву відкриває маршрути цього підземелля на Keystone.guru', 'Click the name to open routes for this dungeon on Keystone.guru', 'Klick auf den Namen öffnet Routen für diesen Dungeon auf Keystone.guru', 'Clicca sul nome per aprire i percorsi di questo dungeon su Keystone.guru', 'Cliquez sur le nom pour ouvrir les itinéraires de ce donjon sur Keystone.guru', '点击名称在 Keystone.guru 打开此地下城的路线', 'Нажатие на название открывает маршруты этого подземелья на Keystone.guru'),
+    'sum_line': ('Час %s · %s · пулів: %d · смертей у групі: %d, твоїх: %d', 'Time %s · %s · %d pulls · %d deaths in the group, %d yours', 'Zeit %s · %s · %d Pulls · %d Tode in der Gruppe, %d deine', 'Tempo %s · %s · %d pull · %d morti nel gruppo, %d tue', 'Temps %s · %s · %d pulls · %d morts dans le groupe, %d à toi', '时间 %s · %s · %d 波 · 队伍死亡 %d 次，你 %d 次', 'Время %s · %s · пуллов: %d · смертей в группе: %d, твоих: %d'),
+    'sum_score_t': ('Живий лог ключа, зі 100', 'Live key parse, out of 100', 'Live-Parse des Schlüssels, von 100', 'Parse live della chiave, su 100', 'Parse en direct de la clé, sur 100', '钥石实时评分（满分 100）', 'Живой лог ключа, из 100'),
+    'sum_score_d': ('Змінюється прямо під час ключа: +2 за переривання, −10 за смерть, підсумок пулу після бою', 'Changes during the key: +2 per interrupt, −10 per death, pull total after combat', 'Ändert sich im Schlüssel: +2 pro Unterbrechung, −10 pro Tod, Pull-Summe nach dem Kampf', 'Cambia durante la chiave: +2 per interruzione, −10 per morte, totale del pull dopo il combattimento', 'Change pendant la clé : +2 par interruption, −10 par mort, total du pull après le combat', '钥石中实时变化：打断 +2，死亡 −10，战斗后结算本波', 'Меняется прямо во время ключа: +2 за прерывание, −10 за смерть, итог пулла после боя'),
+    'sum_avg': ('%s до середнього за %d ключів', '%s vs average of %d keys', '%s zum Schnitt von %d Schlüsseln', '%s rispetto alla media di %d chiavi', '%s par rapport à la moyenne de %d clés', '比 %d 个钥石平均 %s', '%s к среднему за %d ключей'),
+    'sum_score_n': ('Рахує M+ Coach за діями і помилками. Перцентиль Warcraft Logs з’явиться після завантаження звіту.', 'Calculated by M+ Coach from actions and mistakes. The Warcraft Logs percentile appears after the report is uploaded.', 'Von M+ Coach aus Aktionen und Fehlern berechnet. Das Warcraft-Logs-Perzentil erscheint nach dem Hochladen.', 'Calcolato da M+ Coach su azioni ed errori. Il percentile di Warcraft Logs appare dopo il caricamento del report.', 'Calculé par M+ Coach d’après les actions et erreurs. Le percentile Warcraft Logs apparaît après l’envoi du rapport.', '由 M+ Coach 根据操作和失误计算。上传报告后显示 Warcraft Logs 百分位。', 'Считает M+ Coach по действиям и ошибкам. Перцентиль Warcraft Logs появится после загрузки отчёта.'),
+    'cat_surv': ('Виживання', 'Survival', 'Überleben', 'Sopravvivenza', 'Survie', '生存', 'Выживаемость'),
+    'cat_rot': ('Ротація і шкода', 'Rotation and output', 'Rotation und Leistung', 'Rotazione e resa', 'Rotation et rendement', '循环与输出', 'Ротация и урон'),
+    'cat_util': ('Утиліті', 'Utility', 'Utility', 'Utilità', 'Utilitaire', '功能', 'Утилити'),
+    'cat_mech': ('Механіки', 'Mechanics', 'Mechaniken', 'Meccaniche', 'Mécaniques', '机制', 'Механики'),
+    'cs_deaths': ('Смертей: %d', 'Deaths: %d', 'Tode: %d', 'Morti: %d', 'Morts : %d', '死亡：%d', 'Смертей: %d'),
+    'cs_minhp': ('Найнижче здоров’я: %d%%', 'Lowest health: %d%%', 'Niedrigste Gesundheit: %d%%', 'Salute minima: %d%%', 'Santé la plus basse : %d%%', '最低生命值：%d%%', 'Минимальное здоровье: %d%%'),
+    'cs_mit': ('Активний захист: %d%% часу', 'Active mitigation: %d%% of the time', 'Aktive Schadensminderung: %d%% der Zeit', 'Mitigazione attiva: %d%% del tempo', 'Atténuation active : %d%% du temps', '主动减伤：%d%% 时间', 'Активная защита: %d%% времени'),
+    'cs_mana': ('Найменше мани: %d%%', 'Lowest mana: %d%%', 'Niedrigstes Mana: %d%%', 'Mana minimo: %d%%', 'Mana le plus bas : %d%%', '最低法力：%d%%', 'Меньше всего маны: %d%%'),
+    'cs_idle': ('Простій без натискань: %d с', 'Downtime with no casts: %d s', 'Leerlauf ohne Zauber: %d s', 'Inattività senza lanci: %d s', 'Inactivité sans sorts : %d s', '无施法空档：%d 秒', 'Простой без нажатий: %d с'),
+    'cs_overcap': ('Перелив ресурсу: %d разів', 'Resource overcapped: %d times', 'Ressource übergelaufen: %d Mal', 'Risorsa sprecata: %d volte', 'Ressource gaspillée : %d fois', '资源溢出：%d 次', 'Перелив ресурса: %d раз'),
+    'cs_rate': ('%s у середньому: %s', 'Average %s: %s', 'Durchschnitt %s: %s', 'Media %s: %s', 'Moyenne %s : %s', '平均%s：%s', '%s в среднем: %s'),
+    'cs_kicks': ('Переривання: %d', 'Interrupts: %d', 'Unterbrechungen: %d', 'Interruzioni: %d', 'Interruptions : %d', '打断：%d', 'Прерывания: %d'),
+    'cs_missed': ('Касти при готовому перериванні: %d', 'Casts through with interrupt ready: %d', 'Zauber durch, obwohl bereit: %d', 'Lanci passati con interruzione pronta: %d', 'Sorts passés avec interruption prête : %d', '打断就绪时读条成功：%d', 'Касты при готовом прерывании: %d'),
+    'cs_dispels': ('Розсіювання: %d', 'Dispels: %d', 'Bannungen: %d', 'Dissoluzioni: %d', 'Dissipations : %d', '驱散：%d', 'Рассеивания: %d'),
+    'cs_avoid': ('Влучання в те, від чого ухиляються: %d', 'Avoidable hits: %d', 'Vermeidbare Treffer: %d', 'Colpi evitabili: %d', 'Coups évitables : %d', '可躲避伤害命中：%d', 'Попадания в то, от чего уклоняются: %d'),
+    'cs_avoid_n': ('Найчастіше: %s', 'Most often: %s', 'Am häufigsten: %s', 'Più spesso: %s', 'Le plus souvent : %s', '最常见：%s', 'Чаще всего: %s'),
+    'cs_aggro': ('Моби на інших гравцях: %d ударів', 'Mobs on other players: %d hits', 'Mobs auf anderen Spielern: %d Treffer', 'Mob su altri giocatori: %d colpi', 'Monstres sur d’autres joueurs : %d coups', '怪物攻击其他玩家：%d 次', 'Мобы на других игроках: %d ударов'),
+    'sum_pull': ('Пул %d · %s', 'Pull %d · %s', 'Pull %d · %s', 'Pull %d · %s', 'Pull %d · %s', '第 %d 波 · %s', 'Пулл %d · %s'),
+    'sum_pull_n': ('Подія по секундах. Натискання на пак на карті або на рядок таблиці відкриває його пул.', 'Events by the second. Click a pack on the map or a table row to open its pull.', 'Ereignisse sekundengenau. Klick auf ein Paket auf der Karte oder eine Tabellenzeile öffnet den Pull.', 'Eventi al secondo. Clicca un gruppo sulla mappa o una riga della tabella per aprire il pull.', 'Événements à la seconde. Cliquez un pack sur la carte ou une ligne du tableau pour ouvrir le pull.', '按秒的事件。点击地图上的怪群或表格行打开该波。', 'События по секундам. Нажатие на пак на карте или на строку таблицы открывает его пулл.'),
+    'sum_pull_total': ('Підсумок пулу', 'Pull total', 'Pull-Summe', 'Totale del pull', 'Total du pull', '本波合计', 'Итог пулла'),
+    'sum_pulls_t': ('Пули', 'Pulls', 'Pulls', 'Pull', 'Pulls', '各波', 'Пуллы'),
+    'th_n': ('№', '#', '#', 'N.', 'N°', '#', '№'),
+    'th_pull': ('Пул', 'Pull', 'Pull', 'Pull', 'Pull', '波次', 'Пулл'),
+    'th_dur': ('Тривалість', 'Duration', 'Dauer', 'Durata', 'Durée', '时长', 'Длительность'),
+    'th_pts': ('Бали', 'Points', 'Punkte', 'Punti', 'Points', '分数', 'Баллы'),
+    'th_note': ('Головне зауваження', 'Main note', 'Wichtigster Hinweis', 'Nota principale', 'Remarque principale', '主要问题', 'Главное замечание'),
+    'sum_fix': ('Що виправити в наступному ключі', 'What to fix in the next key', 'Was im nächsten Schlüssel verbessern', 'Cosa correggere nella prossima chiave', 'Quoi corriger à la prochaine clé', '下个钥石要改进的', 'Что исправить в следующем ключе'),
+    'sum_fix_line': ('%s: повторів %d, коштувало %d балів. %s', '%s: %d times, cost %d points. %s', '%s: %d Mal, kostete %d Punkte. %s', '%s: %d volte, è costato %d punti. %s', '%s : %d fois, a coûté %d points. %s', '%s：%d 次，扣 %d 分。%s', '%s: повторов %d, стоило %d баллов. %s'),
+    'sum_gear_t': ('Екіпірування', 'Gear', 'Ausrüstung', 'Equipaggiamento', 'Équipement', '装备', 'Экипировка'),
+    'sum_back2': ('До пулів', 'Back to pulls', 'Zurück zu den Pulls', 'Torna ai pull', 'Retour aux pulls', '返回各波', 'К пуллам'),
+    'sum_legend': ('Коло: треш · Квадрат: бос · Блакитний: пул у плюс · Рожевий: пул у мінус · Пунктир: шлях групи · Світіння: відкритий пул', 'Circle: trash · Square: boss · Blue: pull in plus · Pink: pull in minus · Dashed: group path · Glow: open pull', 'Kreis: Trash · Quadrat: Boss · Blau: Pull im Plus · Rosa: Pull im Minus · Gestrichelt: Gruppenweg · Leuchten: offener Pull', 'Cerchio: trash · Quadrato: boss · Blu: pull in positivo · Rosa: pull in negativo · Tratteggio: percorso · Bagliore: pull aperto', 'Cercle : trash · Carré : boss · Bleu : pull positif · Rose : pull négatif · Pointillés : trajet · Halo : pull ouvert', '圆：小怪 · 方：首领 · 蓝：加分波 · 粉：扣分波 · 虚线：路线 · 发光：当前波', 'Круг: треш · Квадрат: босс · Голубой: пулл в плюс · Розовый: пулл в минус · Пунктир: путь группы · Свечение: открытый пулл'),
     'btn_feed': ('Детальна стрічка пулу', 'Detailed pull feed', 'Detaillierter Pull-Verlauf', 'Registro dettagliato del pull', 'Journal détaillé du pull', '查看本波详细记录', 'Подробная лента пулла'),
     'btn_back': ('До підсумків пулу', 'Back to pull summary', 'Zur Pull-Übersicht', 'Torna al riepilogo del pull', 'Retour au résumé du pull', '返回本波总结', 'К итогам пулла'),
     'm_dir': ('Папка логів…', 'Logs folder…', 'Log-Ordner…', 'Cartella dei log…', 'Dossier des journaux…', '日志文件夹…', 'Папка логов…'),
@@ -1774,6 +1816,57 @@ details small{display:block}
 .btn{min-height:44px;border-radius:10px;font-weight:700;font-size:14px}
 .menu{position:absolute;right:18px;top:58px;background:rgb(var(--panel));border-radius:12px;padding:6px;display:none;flex-direction:column;z-index:100;min-width:210px;box-shadow:0 10px 30px rgba(20,12,36,.35)}
 .menu.open{display:flex}
+.sum{display:flex;flex-direction:column;gap:20px;max-width:1280px;margin:0 auto;width:100%}
+.sum h2{margin:0;font-size:18px;font-weight:600}
+.shead{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;color:var(--head)}
+.stitle{display:flex;flex-direction:column;gap:6px}
+.stitle h1{margin:0;font-size:30px;font-weight:700}
+.stitle h1 a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:6px}
+.smuted{font-size:13px;color:var(--head-muted)}
+.sline{font-size:14px;font-weight:700;color:var(--head-muted)}
+.sscore{display:flex;align-items:center;gap:18px;color:#F4F0FB;background:rgba(var(--panel),.72);backdrop-filter:blur(10px);border-radius:12px;padding:16px 22px;flex:0 1 560px}
+.snum{font-size:56px;font-weight:700;line-height:1;color:var(--accent)}
+.sscore-t{display:flex;flex-direction:column;gap:4px}
+.sdot{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.sdot:before{content:'';width:8px;height:8px;border-radius:50%;background:#F2A0B7;box-shadow:0 0 0 4px rgba(242,160,183,.25)}
+.ssm{font-size:13px;color:#D6CEE8}.ssm.plus{color:#B8E3F2}
+.sparty{display:flex;flex-wrap:wrap;gap:12px}
+.sp{flex:1 1 200px;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 14px;border-radius:10px;text-align:left}
+.sp.sel{background:linear-gradient(135deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.06) 46%,rgba(255,255,255,0) 100%),rgba(var(--btn),.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 0 var(--accent),0 8px 24px rgba(20,12,36,.22)}
+.sbadge{position:relative;width:36px;height:36px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex:0 0 36px}
+.sbadge img{position:absolute;inset:0;width:100%;height:100%}
+.spn{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.spn b{font-size:14px;font-weight:600}.spn span{font-size:12px;opacity:.75}
+.sps{font-size:18px;font-weight:700}
+.scats{display:flex;flex-wrap:wrap;gap:16px}
+.scat{flex:1 1 220px;background:rgba(var(--panel),.72);backdrop-filter:blur(10px);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.scat-h{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
+.scat-i{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center}
+.scat-n{font-size:28px;font-weight:700}
+.sbar{height:6px;background:rgba(255,255,255,.14);border-radius:3px}.sbar div{height:6px;border-radius:3px}
+.scat-l{font-size:13px;color:#D6CEE8;line-height:1.5}
+.smid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.spanel{background:rgba(var(--panel),.72);backdrop-filter:blur(10px);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.smap{flex:999 1 560px}.sfeed{flex:1 1 340px}
+.smapbox{position:relative;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.22)}
+.smapbox img{display:block;width:100%}
+.smapbox svg{position:absolute;inset:0;width:100%;height:100%}
+.smapbox polyline{fill:none;stroke:#D6CEE8;stroke-width:2;stroke-dasharray:6 6}
+.spin{position:absolute;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;border:3px solid #1A102A;color:#14161A;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;line-height:1.05;cursor:pointer;opacity:.8;padding:0}
+.spin b{font-size:13px}.spin span{font-size:10px;font-weight:600}
+.spin.pos{background:#A8D8EE}.spin.neg{background:#EE9DB4}.spin.boss{border-radius:10px}
+.spin.sel{opacity:1;width:50px;height:50px;z-index:2;border-color:var(--accent);box-shadow:0 0 0 5px rgba(255,255,255,.4),0 0 26px 8px var(--accent)}
+.slegend{font-size:13px;color:#D6CEE8}
+.srow{display:flex;gap:12px;font-size:14px;line-height:1.4}.srow i{font-style:normal;color:#D6CEE8;width:40px;flex:0 0 40px}.srow span{flex:1}.srow b{font-weight:600;white-space:nowrap}
+.stotal{font-weight:700;border-top:1px solid rgba(255,255,255,.1);padding-top:8px}
+.sum table{border-collapse:collapse;width:100%}
+.sum th{text-align:left;font-weight:500;color:#D6CEE8;font-size:12px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.14)}
+.sum td{padding:12px;border-bottom:1px solid rgba(255,255,255,.1);font-size:14px}
+.sum tbody tr{cursor:pointer}.sum tbody tr:hover,.sum tbody tr.sel{background:rgba(255,255,255,.08)}
+.sbot{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.sfix{flex:2 1 420px}.sgear{flex:1 1 340px}
+.sfix ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45}
+.slinks{display:flex;flex-wrap:wrap;gap:10px}.slnk{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600}
+.slnk .dot{width:8px;height:8px;border-radius:50%}
+.minus{color:#F2A0B7}.plus{color:#B8E3F2}.muted{color:#D6CEE8}
 .btnrow{display:flex;gap:8px}.btnrow .btn{flex:1}
 .grow{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:6px 4px;border-radius:8px;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .grow.sel{background:rgba(255,255,255,.08)}
@@ -1830,6 +1923,7 @@ function applyTheme(t) {
   r.setProperty('--accent', 'rgb(' + mix(bg, [255, 255, 255], .5).join(',') + ')');
   r.setProperty('--font', "'" + t.font + "'");
 }
+let wasWide = false, narrowSize = null;
 function badIcon(img) { badIcons.add(img.getAttribute('src')); img.remove(); last = ''; }
 function render(s) {
   applyTheme(s.theme);
@@ -1859,19 +1953,40 @@ function render(s) {
   } else if (!s.pull) {
     h += '<div class="empty">' + esc(s.t.first) + '</div>';
   } else if (s.show_sum && s.summary) {
-    const S = s.summary;
-    h += '<div class="head"><div><small>' + esc(s.t.sum_title) + '</small><h1>' + esc(S.title) + '</h1></div><div class="big ' + (S.ok === false ? 'minus' : 'plus') + '" style="font-size:26px;text-align:right">' + esc(S.time) + '<br><small>' + esc(S.result) + '</small></div></div>';
-    h += '<div class="stats">' + S.stats.map(q => '<div class="stat"><span>' + esc(q[0]) + '</span><b>' + esc(q[1]) + '</b></div>').join('') + '</div>';
-    h += '<div class="panel"><h2>' + esc(s.t.sum_group) + '</h2><small>' + esc(s.t.sum_cols) + '</small>'
-      + S.group.map(r => '<button class="grow' + (r.sel ? ' sel' : '') + '" data-a="do=sumpick&g=' + encodeURIComponent(r.g) + '"><span class="badge sm" style="background:' + r.bg + ';color:' + r.fg + '">' + esc(r.abbr) + (src => src ? '<img src="' + src + '" alt="" onerror="badIcon(this)">' : '')(r.icons.find(u => !badIcons.has(u))) + '</span>'
-        + '<span class="gname">' + esc(r.name) + '</span><span class="gbar"><span style="width:' + (r.score || 0) + '%"></span></span><b class="gnum">' + (r.score === null ? '—' : r.score) + '</b>'
-        + '<b class="gnum" style="color:' + (r.wcl === null ? 'inherit' : wclColor(r.wcl)) + '">' + (r.wcl === null ? '—' : (r.fc ? '≈' : '') + r.wcl) + '</b><b class="gnum ' + (r.deaths ? 'minus' : 'muted') + '">' + r.deaths + '</b></button>').join('') + '</div>';
-    h += '<div class="panel"><h2 class="minus">' + esc(s.t.sum_mistakes) + '</h2>' + (S.mistakes.length ? S.mistakes.map(m => '<div class="row"><span>' + esc(m[0]) + '<br><small>' + esc(m[2]) + '</small></span><b class="minus">' + sign(m[1]) + '</b></div>').join('') : '<small>' + esc(s.t.sum_none) + '</small>') + '</div>';
-    const P = S.player;
-    h += '<div class="panel"><h2>' + esc(P.title) + '</h2>' + (P.items.length ? P.items.map(m => '<div class="row"><span>' + esc(m[0]) + (m[2] ? '<br><small>' + esc(m[2]) + '</small>' : '') + '</span><b class="minus">' + sign(m[1]) + '</b></div>').join('') : '<small>' + esc(s.t.sum_none) + '</small>')
-      + (P.best ? '<button class="lnkrow plus" data-a="do=pullsel&i=' + P.best_n + '">' + esc(P.best) + '</button><button class="lnkrow minus" data-a="do=pullsel&i=' + P.worst_n + '">' + esc(P.worst) + '</button>' : '') + '</div>';
-    if (S.deaths.length) h += '<div class="panel"><h2 class="minus">' + esc(s.t.sum_deaths_title) + '</h2>' + S.deaths.map(d => '<button class="lnkrow" data-a="do=pullsel&i=' + d.n + '"><i>' + d.t + '</i> <b>' + esc(d.who) + '</b>' + (d.cause ? ' · <span class="muted">' + esc(d.cause) + '</span>' : '') + '</button>').join('') + '</div>';
-    h += '<div class="bottom"><button class="glass btn" data-a="do=sum">' + esc(s.t.sum_back) + '</button></div>';
+    const S = s.summary, w = S.wcl;
+    const ICONS = {shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>', flame: '<path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-1.5.6-2.6 1.5-3.5C10 10 11.5 7 12 3z"/>',
+                   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v5"/><path d="M12 18h.01"/>'};
+    const badge = r => '<span class="sbadge" style="background:' + r.bg + ';color:' + r.fg + '">' + esc(r.abbr) + (src => src ? '<img src="' + src + '" alt="" onerror="badIcon(this)">' : '')(r.icons.find(u => !badIcons.has(u))) + '</span>';
+    h += '<div class="sum">';
+    h += '<header class="shead"><div class="stitle"><div class="smuted">' + esc(S.sub) + '</div><h1>' + (S.link ? '<a href="' + S.link + '" target="_blank" rel="noopener">' + esc(S.title) + '</a>' : esc(S.title)) + '</h1>'
+      + '<div class="smuted">' + esc(s.t.sum_link) + '</div><div class="sline">' + esc(S.line) + '</div></div>'
+      + '<div class="sscore"><div class="snum">' + S.score + '</div><div class="sscore-t"><div class="sdot">' + esc(s.t.sum_score_t) + '</div><div class="ssm">' + esc(s.t.sum_score_d) + '</div>'
+      + (S.avg ? '<div class="ssm plus">' + esc(S.avg) + '</div>' : '')
+      + (w.value !== null ? '<div class="ssm">Warcraft Logs: <b style="color:' + wclColor(w.value) + '">' + (w.forecast ? '≈' : '') + w.value + '</b>' + (w.note ? ' · ' + esc(w.note) : '') + '</div>' : '<div class="ssm">' + esc(s.t.sum_score_n) + '</div>')
+      + '</div></div></header>';
+    h += '<nav class="sparty">' + S.party.map(r => '<button class="glass sp' + (r.sel ? ' sel' : '') + '" data-a="do=sumpick&g=' + encodeURIComponent(r.g) + '">' + badge(r)
+      + '<span class="spn"><b>' + esc(r.name) + '</b><span>' + esc(r.sub) + '</span></span><b class="sps">' + r.score + '</b></button>').join('') + '</nav>';
+    h += '<section class="scats">' + S.cats.map(c => '<div class="scat"><div class="scat-h" style="color:' + c.color + '"><span class="scat-i" style="background:' + c.color + '2e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + c.color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[c.icon] + '</svg></span>' + esc(c.title) + '</div>'
+      + '<div class="scat-n">' + c.score + '</div><div class="sbar"><div style="width:' + c.score + '%;background:linear-gradient(90deg,rgba(255,255,255,.22) 0%,' + c.color + ' 72%,#fff 100%)"></div></div>'
+      + '<div class="scat-l">' + c.lines.map(esc).join('<br>') + '</div></div>').join('') + '</section>';
+    const rt = S.route;
+    h += '<section class="smid"><div class="spanel smap"><h2>' + esc(rt ? rt.title : s.t.sum_pulls_t) + '</h2>';
+    if (rt && rt.pulls.length) {
+      const pts = rt.pulls.filter(q => q.placed).map(q => q.x * 8 + ',' + q.y * 4.5).join(' ');
+      h += '<div class="smapbox"><img src="' + rt.img + '" alt=""><svg viewBox="0 0 800 450" preserveAspectRatio="none"><polyline points="' + pts + '"/></svg>'
+        + rt.pulls.filter(q => q.placed).map(q => '<button class="spin ' + (q.pts < 0 ? 'neg' : 'pos') + (q.sel ? ' sel' : '') + (q.boss ? ' boss' : '') + '" style="left:' + q.x + '%;top:' + q.y + '%" data-a="do=sumpull&i=' + q.n + '"><b>' + q.n + '</b><span>' + sign(q.pts) + '</span></button>').join('') + '</div>'
+        + '<div class="slegend">' + esc(s.t.sum_legend) + '</div>';
+    }
+    h += '</div><div class="spanel sfeed"><h2>' + esc(S.pull_title) + '</h2><div class="ssm">' + esc(s.t.sum_pull_n) + '</div>'
+      + S.feed.map(f => '<div class="srow"><i>' + f[0] + '</i><span>' + esc(f[1]) + '</span>' + (f[2] ? '<b class="' + cls(f[2]) + '">' + sign(f[2]) + '</b>' : '') + '</div>').join('')
+      + '<div class="srow stotal"><span>' + esc(s.t.sum_pull_total) + '</span><b class="' + cls(S.pull_pts) + '">' + sign(S.pull_pts) + '</b></div></div></section>';
+    h += '<section class="spanel"><h2>' + esc(s.t.sum_pulls_t) + '</h2><table><thead><tr><th>' + esc(s.t.th_n) + '</th><th>' + esc(s.t.th_pull) + '</th><th>' + esc(s.t.th_dur) + '</th><th>' + esc(s.t.th_pts) + '</th><th>' + esc(s.t.th_note) + '</th></tr></thead><tbody>'
+      + S.rows.map(r => '<tr class="' + (r.sel ? 'sel' : '') + '" data-a="do=sumpull&i=' + r.n + '"><td>' + r.n + '</td><td>' + esc(r.name) + '</td><td>' + r.dur + '</td><td class="' + cls(r.pts) + '">' + sign(r.pts) + '</td><td>' + esc(r.note) + '</td></tr>').join('') + '</tbody></table></section>';
+    h += '<section class="sbot"><div class="spanel sfix"><h2>' + esc(s.t.sum_fix) + '</h2>' + (S.fixes.length ? '<ol>' + S.fixes.map(f => '<li>' + esc(f) + '</li>').join('') + '</ol>' : '<div class="ssm">' + esc(s.t.sum_none) + '</div>')
+      + '<div class="slinks">' + w.links.map((l, i) => '<a class="glass slnk" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('')
+      + '<button class="glass slnk" data-a="do=sum">' + esc(s.t.sum_back2) + '</button></div></div>'
+      + '<div class="spanel sgear"><h2>' + esc(s.t.sum_gear_t) + '</h2>' + S.gear.map(g => '<div class="srow"><span class="' + g[0] + '">' + esc(g[1]) + '</span></div>').join('') + '</div></section>';
+    h += '</div>';
   } else {
     h += '<div class="party">' + s.roster.map(r => '<button class="glass tile' + (r.sel ? ' sel' : '') + '" data-a="do=pick&g=' + encodeURIComponent(r.g) + '" aria-label="' + esc(r.name) + '">'
       + '<span class="badge" style="background:' + r.bg + ';color:' + r.fg + '">' + esc(r.abbr) + (src => src ? '<img src="' + src + '" alt="" onerror="badIcon(this)">' : '')(r.icons.find(u => !badIcons.has(u))) + '</span><span class="pts ' + cls(r.pts) + '">' + sign(r.pts) + '</span></button>').join('') + '</div>';
@@ -1887,7 +2002,6 @@ function render(s) {
     }
     if (s.show_feed) {
       h += '<div class="panel"><h2 class="muted">' + esc(s.t.feed_title) + '</h2>' + (p.feed.length ? p.feed.map(f => '<div class="row"><i>' + f[0] + '</i><span>' + esc(f[1]) + '</span>' + (f[2] ? '<b class="' + cls(f[2]) + '">' + sign(f[2]) + '</b>' : '') + '</div>').join('') : '<small>' + esc(s.t.feed_empty) + '</small>') + '</div>';
-      h += '<div class="panel"><h2 class="muted">' + esc(p.gear_title) + '</h2>' + p.gear.map(g => '<div class="row"><span class="' + g[0] + '">' + esc(g[1]) + '</span></div>').join('') + '</div>';
     } else {
       for (const blk of [p.lost, p.earned]) if (blk.items.length)
         h += '<div class="panel"><h2 class="' + blk.cls + '">' + esc(blk.title) + '</h2>' + blk.items.map(x => '<div class="row"><span>' + esc(x[0]) + '</span><b class="' + blk.cls + '">' + sign(x[1]) + '</b></div>').join('') + '</div>';
@@ -1909,6 +2023,14 @@ function render(s) {
       + '<div class="btnrow"><button class="glass btn" data-a="do=feed">' + esc(s.show_feed ? s.t.btn_back : s.t.btn_feed) + '</button><button class="glass btn" data-a="do=sum">' + esc(s.t.sum_btn) + '</button></div></div>';
   }
   document.getElementById('app').innerHTML = h;
+  const wantWide = !!(s.show_sum && s.summary);
+  if (wantWide !== wasWide) {
+    wasWide = wantWide;
+    try {
+      if (wantWide) { narrowSize = [window.outerWidth, window.outerHeight]; window.resizeTo(Math.min(1280, screen.availWidth), Math.min(1000, screen.availHeight)); }
+      else if (narrowSize) window.resizeTo(narrowSize[0], narrowSize[1]);
+    } catch (e) {}
+  }
 }
 async function call(q) { try { render(await (await fetch(q)).json()); } catch (e) {} }
 let themeTimer = 0;
@@ -1947,7 +2069,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -1964,6 +2086,7 @@ class Controller:
         self.dialog = None        # 'dir' или 'file': окно выбора открывает главный поток
         self.err = None
         self.bags = {}
+        self.sum_pull = None
         self.names = ItemNames(self.cfg)
         self.last_data = time.time()
         self.last_scan = self.last_bags = 0
@@ -2048,6 +2171,15 @@ class Controller:
                 k = self.engine.key
                 if k and k['t1'] is not None and k['ok'] is not None and not getattr(self, 'sum_shown', False):
                     self.show_sum = self.sum_shown = True   # ключ закончился: один раз сами открываем итоги
+                    self.sum_pull = None
+                    hist = self.cfg.setdefault('key_hist', {})
+                    for g in self.engine.active:
+                        sc, _t = self.engine.key_score(g)
+                        q_ = self.engine.players.get(g)
+                        if sc is not None and q_:
+                            hist.setdefault(q_.name, []).append([k['t0'], sc])
+                            hist[q_.name] = hist[q_.name][-20:]
+                    save_cfg(self.cfg)
                     self.wcl.result, self.wcl.code, self.wcl.status = {}, None, ''
                     self._prefetched = False
                 if not getattr(self, '_prefetched', True) and self.engine.key and self.engine.active:
@@ -2186,6 +2318,11 @@ class Controller:
                 self.show_feed = False
             elif do == 'sumpick':
                 self.sel_player = q.get('g', [''])[0]
+            elif do == 'sumpull':
+                try:
+                    self.sum_pull = max(0, min(n - 1, int(q.get('i', ['1'])[0]) - 1))
+                except ValueError:
+                    pass
             elif do == 'lang':
                 self.set_lang(q.get('v', ['en'])[0])
             elif do == 'theme':
@@ -2432,67 +2569,134 @@ class Controller:
                 out['summary'] = self._summary()
             return out
 
+    CATS = (('surv', ('death', 'death_def', 'mit', 'ext_ready', 'oom'), '#B8E3F2', 'shield'),
+            ('rot', ('active', 'idle', 'overcap', 'cds', 'overheal', 'rem_ok', 'rem_low'), '#F2A0B7', 'flame'),
+            ('util', ('kick', 'missed', 'dispel'), '#F0D9A0', 'bolt'),
+            ('mech', ('avoid', 'aggro'), '#BFE8C8', 'warn'))
+
     def _summary(self):
-        """Итоги ключа: результат, группа с логами, самые дорогие ошибки, разбор выбранного игрока и смерти."""
+        """Итоги ключа в утверждённом шаблоне: шапка, группа, четыре категории, карта и пулл, таблица пуллов,
+        что исправить и экипировка. Всё для выбранного игрока."""
         e, k = self.engine, self.engine.key
+        me = self.sel_player
+        pl = e.players.get(me)
+        if pl is None:
+            return None
+        n = len(e.pulls)
+        if self.sum_pull is None or self.sum_pull >= n:
+            self.sum_pull = n - 1
+        deaths_all = [(d, p) for p in e.pulls for d in p.deaths]
+        mine_d = sum(1 for d, _p in deaths_all if d['g'] == me)
         if k is None:
-            res, time_s = '', clock(e.pulls[-1].t1 - e.pulls[0].t0)
+            res, time_s, title = '', clock(e.pulls[-1].t1 - e.pulls[0].t0), ''
         else:
             end = k['t1'] if k['t1'] is not None else e.last_t
             res = tr('sum_running') if k['t1'] is None else tr('sum_timed') if k['ok'] else tr('sum_depleted') if k['ok'] is False else tr('sum_left')
-            time_s = clock(end - k['t0'])
-        title = '%s +%s' % (k['name'], k['level']) if k else ''
-        kicked = sum(p.kicked for p in e.pulls)
-        passed = sum(p.passed for p in e.pulls)
-        deaths = [(d, p) for p in e.pulls for d in p.deaths]
+            time_s, title = clock(end - k['t0']), '%s +%s' % (k['name'], k['level'])
+        role_key = {T: 'role_T', H: 'role_H'}.get(pl.role, 'role_D')
+        cls_n = CLS_NAMES[LANG][CLS_ORDER.index(pl.cls)] if pl.cls in CLS_ORDER else ''
+        score, _tot = e.key_score(me)
+        hist = [x for x in self.cfg.get('key_hist', {}).get(pl.name, []) if x[0] != (k or {}).get('t0')][-10:]
+        avg = ''
+        if score is not None and hist:
+            a = sum(x[1] for x in hist) / len(hist)
+            avg = tr('sum_avg', signed(round(score - a)), len(hist))
+        w = self._wcl_view(pl)
         order = {T: 0, H: 1}
         guids = sorted({g for p in e.pulls for g in p.res}, key=lambda g: (order.get(e.players[g].role, 2), e.players[g].short))
-        group = []
+        party = []
         for g in guids:
-            pl = e.players[g]
-            score, total = e.key_score(g)
-            w = self._wcl_view(pl)
-            group.append({'g': g, 'name': pl.short, 'abbr': cls_abbr(pl.cls), 'bg': CLASSES[pl.cls][2] if pl.cls in CLASSES else '#888', 'fg': CLASSES[pl.cls][3] if pl.cls in CLASSES else '#000',
-                          'icons': [u % CLASS_ICON[pl.cls] for u in ICON_URLS] if pl.cls in CLASS_ICON else [],
-                          'score': score, 'pts': total, 'wcl': w['value'], 'fc': bool(w.get('forecast')),
-                          'deaths': sum(1 for d, _p in deaths if d['g'] == g), 'sel': g == self.sel_player})
-        # самые дорогие ошибки: по видам, с тем, кто сколько потерял
-        cost = defaultdict(lambda: defaultdict(int))
+            q = e.players[g]
+            sc, _t = e.key_score(g)
+            cn = CLS_NAMES[LANG][CLS_ORDER.index(q.cls)] if q.cls in CLS_ORDER else ''
+            party.append({'g': g, 'name': q.short + (' · ' + tr('you') if g == e.me else ''), 'abbr': cls_abbr(q.cls),
+                          'bg': CLASSES[q.cls][2] if q.cls in CLASSES else '#888', 'fg': CLASSES[q.cls][3] if q.cls in CLASSES else '#000',
+                          'icons': [u % CLASS_ICON[q.cls] for u in ICON_URLS] if q.cls in CLASS_ICON else [],
+                          'sub': '%s · %s' % (tr({T: 'role_T', H: 'role_H'}.get(q.role, 'role_D')), (cn + ', ' + spec_name(q)) if q.role != T else spec_name(q)),
+                          'score': '—' if sc is None else sc, 'sel': g == me})
+        # агрегаты по выбранному игроку за весь ключ
+        agg = {'kicks': 0, 'missed': 0, 'dispels': 0, 'avoid': 0, 'overcap': 0, 'dmg': 0, 'heal': 0, 'dur': 0.0, 'mit': 0.0, 'minhp': None, 'mana': None}
+        names, idle, aggro = Counter(), 0, 0
+        cat_p, cat_n = defaultdict(int), defaultdict(int)
+        kind_cat = {kd: c[0] for c in self.CATS for kd in c[1]}
+        cost, count = defaultdict(int), Counter()
         for p in e.pulls:
-            for g, r in p.res.items():
-                for pts, _txt, kind in r['lines']:
-                    if pts < 0 and ('kn_' + kind) in STR:
-                        cost[kind][g] += pts
-        worst = sorted(cost.items(), key=lambda kv: sum(kv[1].values()))[:4]
-        mistakes = [(tr('kn_' + kind), sum(by.values()), ', '.join('%s −%d' % (e.players[g].short, -v) for g, v in sorted(by.items(), key=lambda x: x[1])))
-                    for kind, by in worst]
-        # выбранный игрок
-        me = self.sel_player
-        mine = defaultdict(int)
-        pulls = []
-        for p in e.pulls:
+            st = p.stats.get(me)
             r = p.res.get(me)
-            if not r:
+            if st is None or r is None:
                 continue
-            pulls.append((r['pts'], p))
-            for pts, _txt, kind in r['lines']:
+            agg['kicks'] += st.kicks
+            agg['missed'] += len(st.missed)
+            agg['dispels'] += st.dispels
+            agg['avoid'] += st.avoid
+            agg['overcap'] += st.overcap
+            agg['dmg'] += st.dmg
+            agg['heal'] += st.heal
+            agg['dur'] += p.dur
+            agg['mit'] += st.mit
+            names.update(st.avoid_names)
+            if st.minhp is not None:
+                agg['minhp'] = st.minhp if agg['minhp'] is None else min(agg['minhp'], st.minhp)
+            if st.mana_min is not None:
+                agg['mana'] = st.mana_min if agg['mana'] is None else min(agg['mana'], st.mana_min)
+            for pts, txt, kind in r['lines']:
+                c = kind_cat.get(kind)
+                if c:
+                    if pts > 0:
+                        cat_p[c] += pts
+                    else:
+                        cat_n[c] -= pts
+                if kind == 'idle' and isinstance(txt, L) and txt.args:
+                    idle += txt.args[0]
+                if kind == 'aggro' and isinstance(txt, L) and txt.args:
+                    aggro += txt.args[0]
                 if pts < 0:
-                    mine[kind] += pts
-        top = sorted(mine.items(), key=lambda kv: kv[1])[:3]
-        player = {'title': tr('sum_player', e.players[me].short) if me in e.players else '',
-                  'items': [(tr('kn_' + kind) if ('kn_' + kind) in STR else kind, v, tr('tip_' + kind) if ('tip_' + kind) in STR else '') for kind, v in top],
-                  'best': '', 'worst': '', 'best_n': 0, 'worst_n': 0}
-        if pulls:
-            b = max(pulls, key=lambda x: x[0])
-            w_ = min(pulls, key=lambda x: x[0])
-            player.update(best=tr('sum_best', b[1].n, str(b[1].name), signed(b[0])), best_n=b[1].n,
-                          worst=tr('sum_worst', w_[1].n, str(w_[1].name), signed(w_[0])), worst_n=w_[1].n)
-        t0 = k['t0'] if k else e.pulls[0].t0
-        dl = [{'t': clock(d['t'] - t0), 'who': e.players[d['g']].short, 'cause': str(d['causes'][0]) if d['causes'] else '', 'n': p.n} for d, p in deaths][:10]
-        return {'title': title, 'result': res, 'time': time_s, 'ok': k['ok'] if k else None,
-                'stats': [(tr('sum_pulls'), str(len(e.pulls))), (tr('sum_deaths'), str(len(deaths))),
-                          (tr('sum_kicks'), tr('x_of_y', kicked, kicked + passed) if kicked + passed else str(kicked))],
-                'group': group, 'mistakes': mistakes, 'player': player, 'deaths': dl}
+                    cost[kind] += pts
+                    count[kind] += 1
+        dur = max(1.0, agg['dur'])
+        heal = pl.role == H
+        details = {
+            'surv': [tr('cs_deaths', mine_d), tr('cs_minhp', round((agg['minhp'] or 1) * 100))]
+                    + ([tr('cs_mit', round(min(1, agg['mit'] / dur) * 100))] if pl.role == T and me in e.mit_seen else
+                       [tr('cs_mana', round(agg['mana'] * 100))] if heal and agg['mana'] is not None else []),
+            'rot': [tr('cs_idle', round(idle)), tr('cs_overcap', agg['overcap']),
+                    tr('cs_rate', tr('q_hps') if heal else tr('q_dps'), short((agg['heal'] if heal else agg['dmg']) / dur))],
+            'util': [tr('cs_kicks', agg['kicks']), tr('cs_missed', agg['missed']), tr('cs_dispels', agg['dispels'])],
+            'mech': [tr('cs_avoid', agg['avoid'])] + ([tr('cs_avoid_n', ', '.join(x for x, _ in names.most_common(2)))] if names else [])
+                    + ([tr('cs_aggro', aggro)] if pl.role == T else [tr('cs_deaths', mine_d)]),
+        }
+        cats = []
+        for key, _kinds, color, icon in self.CATS:
+            base = 2 * n
+            sc = round(100 * (cat_p[key] + base) / max(1, cat_p[key] + cat_n[key] + base))
+            cats.append({'title': tr('cat_' + key), 'score': sc, 'color': color, 'icon': icon, 'lines': details[key]})
+        # выбранный пулл: лента событий
+        i = self.sum_pull
+        p = e.pulls[i]
+        r = p.res.get(me) or {'feed': [], 'pts': 0, 'lines': []}
+        feed = [(clock(t), str(txt), pts) for t, pts, txt in r['feed'][-30:]]
+        rows = []
+        for q in e.pulls:
+            rr = q.res.get(me)
+            if not rr:
+                continue
+            neg = [x for x in rr['lines'] if x[0] < 0]
+            pos = [x for x in rr['lines'] if x[0] > 0]
+            note = str(min(neg, key=lambda x: x[0])[1]) if neg else (str(max(pos, key=lambda x: x[0])[1]) if pos else '')
+            rows.append({'n': q.n, 'name': str(q.name), 'dur': clock(q.dur), 'pts': rr['pts'], 'note': note, 'sel': q.n - 1 == i})
+        fixes = [tr('sum_fix_line', tr('kn_' + kd) if ('kn_' + kd) in STR else kd, count[kd], -v, tr('tip_' + kd) if ('tip_' + kd) in STR else '')
+                 for kd, v in sorted(cost.items(), key=lambda kv: kv[1])[:3]]
+        return {
+            'sub': tr('sum_sub', '%s «%s»' % (cls_n, spec_name(pl)) if cls_n else spec_name(pl)),
+            'title': title, 'link': 'https://keystone.guru/search?dungeon=' + urllib.parse.quote((MDT.get(str(k.get('cm'))) or {}).get('name', k['name'])) if k else '',
+            'line': tr('sum_line', time_s, res, n, len(deaths_all), mine_d), 'ok': k['ok'] if k else None,
+            'score': '—' if score is None else score, 'avg': avg,
+            'wcl': w,
+            'party': party, 'cats': cats,
+            'route': self._route_view(i),
+            'pull_title': tr('sum_pull', p.n, str(p.name)), 'feed': feed, 'pull_pts': r['pts'],
+            'rows': rows, 'fixes': fixes, 'gear': self.gear_rows(pl),
+        }
 
 
 def make_handler(ctl):
