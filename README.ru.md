@@ -231,6 +231,8 @@ git tag v0.27
 git push origin v0.27
 ```
 
+Вместо тега можно отправить код в ветку `release` (`git push origin main:release`): тег `v` + номер из `VERSION` создастся сам.
+
 GitHub сам соберёт `MPlusCoach.exe` и выложит `MPlusCoach-windows.zip` на странице Releases. После этого у всех игроков появится строка о новой версии.
 
 ## Источники данных

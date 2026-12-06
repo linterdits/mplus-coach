@@ -231,6 +231,8 @@ git tag v0.27
 git push origin v0.27
 ```
 
+Instead of a tag you can push to the `release` branch (`git push origin main:release`): the tag `v` + the number from `VERSION` is created automatically.
+
 GitHub builds `MPlusCoach.exe` and publishes `MPlusCoach-windows.zip` on the Releases page. After that every player sees the new-version line.
 
 ## Data sources
