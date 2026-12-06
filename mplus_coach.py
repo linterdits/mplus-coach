@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""M+ Coach v0.20 — живой разбор пуллов по файлу WoWCombatLog.
+"""M+ Coach v0.21 — живой разбор пуллов по файлу WoWCombatLog.
 
 Запуск:  python mplus_coach.py            окно поверх игры, читает свежий лог
          python mplus_coach.py --no-window --port 8765   только локальная страница, без окна
+         python mplus_coach.py --report      выученные синонимы ID и удары не из базы
          python mplus_coach.py --check F  разобрать файл F и напечатать итог в консоль
 Нужен только Python 3.9+ (стандартная библиотека). Программа ничего не пишет в игру
 и читает только файл лога из папки World of Warcraft/_retail_/Logs.
@@ -410,7 +411,7 @@ class Pull:
 
 
 class Engine:
-    def __init__(self, kickable=(), known=None):
+    def __init__(self, kickable=(), known=None, aliases=None):
         self.known = known if known is not None else {}   # guid -> {spellID: время последнего нажатия}
         self.names = {}
         self.players = {}
@@ -423,6 +424,14 @@ class Engine:
         self.day = 0
         self.kickable = set(kickable) | DANGER['kick']
         self.debuffs = defaultdict(dict)   # опасные дебаффы на игроках, которые нужно снимать
+        # Одна способность в логе часто идёт под несколькими ID: каст, урон, тик, дебафф, версия для Mythic+.
+        # Если враг кастует способность из базы, а урон или дебафф с тем же названием приходит под другим ID,
+        # этот ID запоминается как синоним. Названия сравниваются внутри одного лога, поэтому язык клиента не важен.
+        self.aliases = dict(aliases or {})       # spellID -> вид ('avoid', 'dispel', 'kick' ...)
+        for _id, _k in self.aliases.items():
+            DANGER.setdefault(_k, set()).add(_id)
+        self.danger_names = {}                   # название из лога -> (вид, время последнего каста)
+        self.unknown = {}                        # (подземелье, spellID) -> [название, попаданий, урон]: сильные удары не из базы
         self.last_avoid = {}
         self.casting = {}
         self.kick = {}
@@ -542,6 +551,8 @@ class Engine:
                     st = cur.stats[dg]
                     st.taken += max(0, amt)
                     self.recent[dg].append((t, f[2], None if off == 9 else (f[10] if off == 12 else f[9]), max(0, amt), f[9] if off == 12 else ''))
+                    if off == 12 and f[9] not in DANGER['avoid']:
+                        self._learn(f[9], f[10], t, max(0, amt))
                     if off == 12 and f[9] in DANGER['avoid'] and t - self.last_avoid.get((dg, f[9]), -99) > 2.5:
                         self.last_avoid[(dg, f[9])] = t
                         st.avoid += 1
@@ -569,6 +580,7 @@ class Engine:
                         self.cur.stats[sg].feed.append((t, 0, L('f_cast', f[10])))
                         self.cur.timeline.append((t, sg, f[10], kind))
             else:
+                self._remember_name(f[9], f[10], t)
                 if f[9] in DANGER['cc'] and self.cur is not None:
                     for x in self.active:
                         self.cur.stats[x].feed.append((t, 0, L('f_cc', f[10])))
@@ -581,6 +593,8 @@ class Engine:
                             st.missed.append(c[1])
                             st.feed.append((t, -2, L('f_missed', c[1])))
         elif ev == 'SPELL_CAST_START':
+            if not f[1].startswith('Player-'):
+                self._remember_name(f[9], f[10], t)
             if f[1].startswith('Player-'):
                 sg = self._grp(f[1], f[2], f[3])
                 if sg and self.cur is not None:
@@ -622,6 +636,10 @@ class Engine:
                 self.cur.stats[sg].dispels += 1
                 self.cur.stats[sg].feed.append((t, 1, L('f_dispel', f[13])))
         elif ev in ('SPELL_AURA_APPLIED', 'SPELL_AURA_REMOVED'):
+            if ev == 'SPELL_AURA_APPLIED' and f[5] in self.players and not f[1].startswith('Player-') and f[9] not in DANGER['dispel']:
+                k = self.danger_names.get(f[10])
+                if k and k[0] in ('dispel', 'kick') and t - k[1] < 15 and f[9] not in DANGER['avoid']:
+                    self._alias(f[9], 'dispel')
             if f[9] in DANGER['dispel'] and f[5] in self.players:
                 if ev == 'SPELL_AURA_APPLIED':
                     self.debuffs[f[5]][f[9]] = (t, f[10])
@@ -711,6 +729,27 @@ class Engine:
             'trinkets': [(it[0], it[1]) for it in items[12:14] if it[0]],
         }
         self.version += 1
+
+    def _remember_name(self, sid, name, t):
+        for k in ('avoid', 'dispel', 'kick', 'cc'):
+            if sid in DANGER[k]:
+                self.danger_names[name] = (k, t)
+                return
+
+    def _alias(self, sid, kind):
+        if self.aliases.get(sid) != kind:
+            self.aliases[sid] = kind
+            DANGER[kind].add(sid)
+
+    def _learn(self, sid, name, t, amt):
+        k = self.danger_names.get(name)
+        if k and k[0] == 'avoid' and t - k[1] < 15:
+            self._alias(sid, 'avoid')         # урон пришёл под другим ID, чем каст из базы
+            return
+        if self.key and amt > 0 and sid not in DANGER['dispel'] and sid not in DANGER['kick']:
+            u = self.unknown.setdefault('%s|%s' % (self.key['name'], sid), [name, 0, 0])
+            u[1] += 1
+            u[2] += amt
 
     def idle(self):
         """Вызывается, когда файл давно не растёт: закрывает зависший пулл."""
@@ -1261,7 +1300,7 @@ class Controller:
         self.lock = threading.RLock()
         self.cfg = load_cfg()
         self.dir = self.cfg.get('dir') or (find_log_dirs() or [None])[0]
-        self.engine = Engine(self.cfg.get('kickable', ()), self._known())
+        self.engine = self._new_engine()
         self.tail = None
         self.replay = False
         self.sel_player = None
@@ -1281,6 +1320,21 @@ class Controller:
         """Способности, которые игроки уже нажимали в прошлых сессиях: считаем их готовыми."""
         return {g: {sid: -1e9 for sid in ids} for g, ids in self.cfg.get('known', {}).items()}
 
+    def _new_engine(self):
+        old = getattr(self, 'engine', None)
+        if old is not None:
+            self.cfg['aliases'] = old.aliases
+            self._merge_unknown(old)
+        return Engine(self.cfg.get('kickable', ()), self._known(), self.cfg.get('aliases', {}))
+
+    def _merge_unknown(self, eng):
+        base = self.cfg.setdefault('unknown_hits', {})
+        for key, (name, n, dmg) in eng.unknown.items():
+            b = base.setdefault(key, [name, 0, 0])
+            b[1] += n
+            b[2] += dmg
+        eng.unknown = {}
+
     def set_lang(self, code):
         global LANG
         LANG = code if code in LANGS else 'en'
@@ -1294,18 +1348,20 @@ class Controller:
 
     def use_dir(self, d):
         self.dir = self.cfg['dir'] = d
-        self.engine = Engine(self.engine.kickable, self._known())
+        self.engine = self._new_engine()
         self.sel_pull = None
         self.open_live()
 
     def use_file(self, f):
-        self.engine = Engine(self.engine.kickable, self._known())
+        self.engine = self._new_engine()
         self.sel_pull = None
         self.tail, self.replay = Tail(f, True), True
 
     def save(self):
         self.cfg['kickable'] = sorted(self.engine.kickable)
         self.cfg['known'] = {g: sorted(v) for g, v in self.engine.known.items()}
+        self.cfg['aliases'] = self.engine.aliases
+        self._merge_unknown(self.engine)
         save_cfg(self.cfg)
 
     def tick(self):
@@ -1598,8 +1654,24 @@ def check(path, lang='ru'):
     return e
 
 
+def report():
+    """Печатает выученные синонимы ID и сильные удары не из базы: по ним обновляется DANGER_SRC."""
+    cfg = load_cfg()
+    print('Синонимы ID, выученные по логам:')
+    for sid, kind in sorted(cfg.get('aliases', {}).items()):
+        print('  %s -> %s' % (sid, kind))
+    print('\nСильные удары по игрокам, которых нет в базе (подземелье | ID | название | попаданий | урон):')
+    rows = sorted(cfg.get('unknown_hits', {}).items(), key=lambda kv: -kv[1][2])[:60]
+    for key, (name, n, dmg) in rows:
+        dn, sid = key.split('|', 1)
+        print('  %s | %s | %s | %d | %s' % (dn, sid, name, n, short(dmg)))
+
+
 def main():
     args = sys.argv[1:]
+    if args[:1] == ['--report']:
+        report()
+        return
     if len(args) > 1 and args[0] == '--check':
         check(args[1], args[2] if len(args) > 2 else 'ru')
         return
