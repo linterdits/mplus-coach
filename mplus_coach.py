@@ -2044,7 +2044,10 @@ details small{display:block}
 .xd u{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
 .xbox{margin:8px 0 8px 52px;padding:12px 14px;border-radius:10px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45}
 .xh{font-size:11px;color:#D6CEE8;text-transform:uppercase;letter-spacing:.04em}
-.scmp{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding:14px 16px;border-radius:10px;background:rgba(255,255,255,.07)}
+.scmp{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding:14px 16px;border-radius:10px;background:rgba(255,255,255,.07);position:relative}
+.scmp>h2{padding-right:160px}
+.scmp-hide{position:absolute;top:12px;right:16px;font-size:12px;font-weight:400;opacity:.5;cursor:pointer;text-decoration:none}.scmp-hide:hover{opacity:.85;text-decoration:underline}
+.slnk.sacc{background:rgba(255,255,255,.16);box-shadow:inset 0 -3px 0 var(--accent);font-weight:700}
 .xh.minus{color:#F2A0B7}.xh.plus{color:#B8E3F2}
 .btnrow{display:flex;gap:8px}.btnrow .btn{flex:1}
 .grow{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:6px 4px;border-radius:8px;color:inherit;font:inherit;cursor:pointer;text-align:left}
@@ -2109,7 +2112,7 @@ function feedRow(f, g, klass) {
   if (!f[3]) return '<div class="' + klass + '"><i>' + f[0] + '</i><span>' + esc(f[1]) + '</span>' + pts + '</div>';
   const key = f[3] + '|' + f[4] + '|' + g + '|' + f[5], x = xCache[key], row = key + '|' + f[0];
   const body = x ? x.blocks.map(b => '<div><div class="xh">' + esc(b[0]) + '</div><div>' + esc(b[1]) + '</div></div>').join('') : '<div class="xh">…</div>';
-  return '<details class="xd" data-x="' + esc(row) + '"' + (openX.has(row) ? ' open' : '') + '><summary class="' + klass + '"><i>' + f[0] + '</i><span><u>' + esc(f[1]) + '</u></span>' + pts + '</summary><div class="xbox">' + body + '</div></details>';
+  return '<details class="xd" data-x="' + esc(row) + '"' + (openX.has(row) ? ' open' : '') + '><summary class="' + klass + '"><i>' + f[0] + '</i><span>' + (f[5] && esc(f[1]).includes(esc(f[5])) ? esc(f[1]).replace(esc(f[5]), '<u>' + esc(f[5]) + '</u>') : esc(f[1])) + '</span>' + pts + '</summary><div class="xbox">' + body + '</div></details>';
 }
 async function loadX(row) {
   const [sid, kind, g, n] = row.split('|'), key = [sid, kind, g, n].join('|');
@@ -2184,10 +2187,9 @@ function render(s) {
     h += '<section class="spanel"><h2>' + esc(s.t.sum_pulls_t) + '</h2><table><thead><tr><th>' + esc(s.t.th_n) + '</th><th>' + esc(s.t.th_pull) + '</th><th>' + esc(s.t.th_dur) + '</th><th>' + esc(s.t.th_pts) + '</th><th>' + esc(s.t.th_note) + '</th></tr></thead><tbody>'
       + S.rows.map(r => '<tr class="' + (r.sel ? 'sel' : '') + '" data-a="do=sumpull&i=' + r.n + '"><td>' + r.n + '</td><td>' + esc(r.name) + '</td><td>' + r.dur + '</td><td class="' + cls(r.pts) + '">' + sign(r.pts) + '</td><td>' + esc(r.note) + '</td></tr>').join('') + '</tbody></table></section>';
     h += '<section class="sbot"><div class="spanel sfix"><h2>' + esc(s.t.sum_fix) + '</h2>' + (S.fixes.length ? '<ol>' + S.fixes.map(f => '<li>' + esc(f) + '</li>').join('') + '</ol>' : '<div class="ssm">' + esc(s.t.sum_none) + '</div>')
-      + '<div class="slinks">' + w.links.map((l, i) => '<a class="glass slnk" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('')
-      + '<button class="glass slnk" data-a="do=cmp">' + esc(S.cmp_open ? s.t.cmp_hide : s.t.cmp_btn) + '</button>'
-      + '<button class="glass slnk" data-a="do=sum">' + esc(s.t.sum_back2) + '</button></div>'
-      + (S.cmp ? '<div class="scmp">' + (S.cmp.none ? '<div class="ssm">' + esc(S.cmp.none) + '</div>' : '<h2>' + esc(S.cmp.verdict) + '</h2><div class="ssm">' + esc(S.cmp.title) + '</div>'
+      + '<div class="slinks"><button class="glass slnk sacc" data-a="do=sum">' + esc(s.t.sum_back2) + '</button>' + w.links.map((l, i) => '<a class="glass slnk" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('')
+      + (S.cmp_open ? '' : '<button class="glass slnk" data-a="do=cmp">' + esc(s.t.cmp_btn) + '</button>') + '</div>'
+      + (S.cmp ? '<div class="scmp"><a class="scmp-hide" data-a="do=cmp">' + esc(s.t.cmp_hide) + '</a>' + (S.cmp.none ? '<div class="ssm">' + esc(S.cmp.none) + '</div>' : '<h2>' + esc(S.cmp.verdict) + '</h2><div class="ssm">' + esc(S.cmp.title) + '</div>'
           + S.cmp.lines.map(l => '<div class="srow"><span>' + esc(l) + '</span></div>').join('')
           + (S.cmp.repeat.length ? '<div class="xh minus">' + esc(s.t.cmp_repeat) + '</div>' + S.cmp.repeat.map(l => '<div class="srow"><span>' + esc(l) + '</span></div>').join('') : '')
           + (S.cmp.fixed.length ? '<div class="xh plus">' + esc(s.t.cmp_fixed) + '</div><div class="srow"><span>' + esc(S.cmp.fixed.join(', ')) + '</span></div>' : '')
