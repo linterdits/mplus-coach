@@ -63,7 +63,8 @@ From top to bottom:
 - **Live key parse**: a score out of 100 across all pulls of the key.
 - **Route map**: the dungeon map with pull numbers where the group fought. Click a number to open that pull. The open pull is highlighted.
 - **Warcraft Logs parse**: each player's percentile. During the key it's a forecast marked with `≈`; after the key it's the real value from the report.
-- **Key summary**: a button at the bottom of the window; it also opens by itself when the key ends, and the window gets wider. It shows the result and time, the live key parse, the group, four scores (survival, rotation and output, utility, mechanics), the route map with the selected pull's feed, a table of all pulls, what to fix in the next key and the gear check. Click a player to see the summary for them. The “Compare with the previous key” button compares the player with their previous key in the same dungeon, at the same level when there is one: live parse, the four scores, which mistakes repeat, which are fixed and which are new.
+- **Key summary**: a button at the bottom of the window; it also opens by itself when the key ends, and the window gets wider. It shows the result and time, the live key parse, the group, four scores (survival, rotation and output, utility, mechanics), the route map with the selected pull's feed, a table of all pulls with each pull's share of enemy forces, an interrupts-by-cast table (who kicked, how many went through, who had a kick ready), what to fix in the next key and the gear check. Click a player to see the summary for them. The “Compare with the previous key” button compares the player with their previous key in the same dungeon, at the same level when there is one: live parse, the four scores, which mistakes repeat, which are fixed and which are new.
+- **Selected pull in the summary**: the pull's events in order (identical ones collapse into one line marked “×N”) and a “What the total is made of” block whose items add up to the pull total.
 - **Detailed pull feed**: every event for the player with timestamps. Underlined lines expand on click. For enemy abilities you get the description, what should have happened and what the player had for it. For your own abilities: how it works, the related talent you took, how often you pressed it in the key and for how many deaths it was ready, and what the other talent in the same node does. Descriptions load from Wowhead in the interface language, talent trees from Raidbots.
 
 Trinkets in bags are visible for every group member who also runs M+ Coach. Out of combat, the addons share equipped and bag trinkets with each other. The game writes this data to disk on `/reload` or logout, so other players' bags show up in the program after your first `/reload`. For players without M+ Coach, only equipped gear from the combat log is visible.
@@ -99,6 +100,9 @@ The `‹` and `›` buttons flip through pulls. When a new pull starts, the wind
 | Downtime with no casts | +3 with no downtime, −3 or −6 for long gaps |
 | Dispel | +1 each, up to +4 |
 | Resource overcap | −1 or −2 |
+| Combat potion during Bloodlust (DPS) | +1, no potion −2 |
+| Death while a healing potion or Healthstone was available | −2 |
+| A teammate died while your group defensive was ready (Rallying Cry, Anti-Magic Zone, Darkness, Power Word: Barrier, Spirit Link Totem, Aura Mastery, Zephyr) | −2 |
 
 Healers get their own rules in place of the regular downtime check:
 
@@ -178,7 +182,8 @@ The program uses them like this:
 - casts from the interrupt list count from the very first pull;
 - getting hit by an avoidable ability costs points and shows up in the feed;
 - if a dying player had a debuff from the dispel list, that becomes the cause of death;
-- if an ability that should be stopped with crowd control goes off, the whole group sees it in their feed.
+- if an ability that should be stopped with crowd control goes off, the whole group sees it in their feed;
+- a death breakdown shows whether a healing potion or Healthstone was available and whether anyone in the group had a group defensive ready.
 
 The same ability is often logged under several IDs: the cast, the damage, periodic damage, the debuff and the Mythic+ version. So the program learns on its own: if an enemy casts an ability from the list and damage or a debuff with the same name arrives under another ID, that ID is saved as an alias. Names are compared within one log, so the game client language doesn't matter.
 
@@ -194,7 +199,7 @@ The list is extended based on this report. It needs updating every season and af
 
 These rules are built into the code and can't be turned off in the settings:
 
-- during combat the window only shows the status and a timer; the breakdown and live parse update after the pull;
+- during combat the window only shows the status, a timer and enemy forces (how much the current pull adds and the running total, from MDT data); the breakdown and live parse update after the pull;
 - the program doesn't read game client memory, doesn't modify game files and doesn't press anything for you;
 - no sounds or prompts during combat;
 - the addon reads bags only out of combat.

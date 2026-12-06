@@ -33,6 +33,14 @@ from collections import Counter, defaultdict, deque
 GAP = 5.0          # секунд без урона: пулл закончился
 # Внешние защиты хилов и их кулдауны без сокращающих талантов (WoWAnalyzer). Берём самый длинный кулдаун,
 # чтобы не писать «защита была готова», когда она на самом деле откатывалась.
+# Жажда крови и её аналоги (баф на игроке), боевые и лечебные зелья Midnight, камень здоровья (ID из WoWAnalyzer)
+LUST = {'2825', '32182', '80353', '264667', '390386', '386540'}
+POTS = {'1236616', '1236994', '1236998', '1238443', '1239479', '1236648'}
+HPOTS = {'1295247', '1234768', '1262857'}
+HSTONE = {'6262', '452930'}
+POT_CD, HS_CD = 300.0, 60.0
+# групповые защиты: если кто-то умер, а такая защита была готова у тиммейта, это видно в разборе смерти
+GROUP_DEF = {'97462': 180, '51052': 180, '145629': 180, '196718': 300, '62618': 180, '98008': 180, '31821': 150, '374227': 120}
 EXT_CD = {'33206': 180, '47788': 180, '102342': 90, '6940': 120, '357170': 60, '116849': 120}
 REM_ID, REM_CD, REM_CHARGES = '115151', 9.0, 2   # Renewing Mist у Mistweaver: 9 с перезарядки, 2 заряда
 GRACE = 3.0        # пауза между нажатиями, которая ещё не считается простоем
@@ -92,6 +100,7 @@ RACIALS = {
 # Собрано из открытых таблиц WoWAnalyzer (github.com/WoWAnalyzer/WoWAnalyzer, лицензия AGPL-3.0), базовые кулдауны без талантов.
 ABIL = {62:{"365350":["Arcane Surge","C",90],"12051":["Evocation","C",45],"205025":["Presence of Mind","C",45],"11426":["Ice Barrier","D",30],"235313":["Blazing Barrier","D",30],"235450":["Prismatic Barrier","D",30],"45438":["Ice Block","D",240]},63:{"153561":["Meteor","C",30],"190319":["Combustion","C",60],"11426":["Ice Barrier","D",30],"235313":["Blazing Barrier","D",30],"235450":["Prismatic Barrier","D",30],"45438":["Ice Block","D",240]},64:{"11426":["Ice Barrier","D",30],"235313":["Blazing Barrier","D",30],"235450":["Prismatic Barrier","D",30],"45438":["Ice Block","D",240]},65:{"498":["Divine Protection","D",60],"31884":["Avenging Wrath","C",120],"6940":["Blessing of Sacrifice","C",60],"375576":["Divine Toll","C",45],"31821":["Aura Mastery","C",150],"216331":["Avenging Crusader","C",60],"1289728":["Holy Armaments","C",60],"432472":["Sacred Weapon","C",60],"1241275":["Tyr's Deliverance","C",90]},66:{"432459":["Holy Armaments","C",60],"432472":["Sacred Weapon","C",60],"31850":["Ardent Defender","D",120],"86659":["Guardian of Ancient Kings","D",300],"212641":["Guardian of Ancient Kings","D",300],"31884":["Avenging Wrath","C",120],"389539":["Sentinel","C",120],"471195":["Lay on Hands","D",600],"204018":["Blessing of Spellwarding","D",180],"642":["Divine Shield","D",300],"633":["Lay on Hands","D",600],"375576":["Divine Toll","C",60]},70:{"255937":["Wake of Ashes","C",30],"31884":["Avenging Wrath","C",60],"343527":["Execution Sentence","C",60],"375576":["Divine Toll","C",30],"642":["Divine Shield","D",210],"403876":["Divine Protection","D",63]},71:{"107574":["Avatar","C",90],"97462":["Rallying Cry","D",180]},72:{"1719":["Recklessness","C",90],"446035":["Bladestorm","C",90],"107574":["Avatar","C",90],"376079":["Champion's Spear","C",90],"385059":["Odyn's Fury","C",45],"184364":["Enraged Regeneration","D",120],"97462":["Rallying Cry","D",180]},73:{"376079":["Champion's Spear","C",90],"1160":["Demoralizing Shout","D",45],"871":["Shield Wall","D",180],"107574":["Avatar","C",90],"228920":["Ravager","C",90],"385954":["Shield Charge","C",45],"436358":["Demolish","C",45]},102:{"205636":["Force of Nature","C",60],"202770":["Fury of Elune","C",60],"22842":["Frenzied Regeneration","D",36],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300],"29166":["Innervate","C",180]},103:{"102543":["Incarnation: Avatar of Ashamane","C",180],"106951":["Berserk","C",180],"391528":["Convoke the Spirits","C",60],"5217":["Tiger's Fury","C",30],"274837":["Feral Frenzy","C",30],"1243807":["Frantic Frenzy","C",45],"61336":["Survival Instincts","D",180],"22842":["Frenzied Regeneration","D",36],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300],"29166":["Innervate","C",180]},104:{"61336":["Survival Instincts","D",180],"50334":["Berserk","C",180],"102558":["Incarnation: Guardian of Ursoc","C",180],"155835":["Bristling Fur","C",40],"204066":["Lunar Beam","C",60],"1252871":["Red Moon","C",30],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300],"29166":["Innervate","C",180]},105:{"132158":["Nature's Swiftness","C",60],"102342":["Ironbark","C",90],"33891":["Incarnation: Tree of Life","C",180],"29166":["Innervate","C",180],"22842":["Frenzied Regeneration","D",36],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300]},250:{"48792":["Icebound Fortitude","D",120],"55233":["Vampiric Blood","D",90],"48707":["Anti-Magic Shell","D",40],"51052":["Anti-Magic Zone","D",180],"145629":["Anti-Magic Zone","D",180],"48743":["Death Pact","D",120],"49039":["Lichborne","D",120],"1263824":["Consumption","D",30]},251:{"51271":["Pillar of Frost","C",60],"47568":["Empower Rune Weapon","C",120],"1249658":["Breath of Sindragosa","C",120],"279302":["Frostwyrm's Fury","C",180],"439843":["Reaper's Mark","C",30],"48707":["Anti-Magic Shell","D",60],"48792":["Icebound Fortitude","D",120],"51052":["Anti-Magic Zone","D",180],"145629":["Anti-Magic Zone","D",180],"49039":["Lichborne","D",90]},252:{"1247378":["Putrefy","C",30],"1233448":["Dark Transformation","C",45],"42650":["Army of the Dead","C",90],"48792":["Icebound Fortitude","D",120],"48707":["Anti-Magic Shell","D",40],"51052":["Anti-Magic Zone","D",180],"145629":["Anti-Magic Zone","D",180],"49039":["Lichborne","D",120],"48743":["Death Pact","D",120]},253:{"19574":["Bestial Wrath","C",90],"186265":["Aspect of the Turtle","D",180],"109304":["Exhilaration","D",60],"264735":["Survival of the Fittest","D",120]},254:{"288613":["Trueshot","C",90],"109304":["Exhilaration","D",60],"186265":["Aspect of the Turtle","D",180],"264735":["Survival of the Fittest","D",120]},255:{"1253859":["Takedown","C",90],"109304":["Exhilaration","D",60],"264735":["Survival of the Fittest","D",120],"186265":["Aspect of the Turtle","D",180]},256:{"472433":["Evangelism","C",90],"421453":["Ultimate Penitence","C",240],"33206":["Pain Suppression","D",180],"19236":["Desperate Prayer","D",90],"62618":["Power Word: Barrier","C",180],"586":["Fade","D",30],"10060":["Power Infusion","C",120]},257:{"19236":["Desperate Prayer","D",90],"200183":["Apotheosis","C",120],"64843":["Divine Hymn","C",120],"64844":["Divine Hymn","C",120]},258:{"228260":["Voidform","C",120],"451235":["Voidwraith","C",180],"10060":["Power Infusion","C",120],"47585":["Dispersion","D",120],"19236":["Desperate Prayer","D",90],"586":["Fade","D",30]},259:{"385627":["Kingsbane","C",60]},260:{"13750":["Adrenaline Rush","C",180],"469779":["Thistle Tea","C",60],"1298826":["Thistle Tea","C",60],"271877":["Blade Rush","C",54],"51690":["Killing Spree","C",180],"1277933":["Preparation","C",240],"31224":["Cloak of Shadows","D",120],"185311":["Crimson Vial","D",30],"5277":["Evasion","D",120]},261:{"121471":["Shadow Blades","C",90],"426591":["Goremaw's Bite","C",45],"1856":["Vanish","C",120],"1264764":["Shuriken Tornado","C",60],"31224":["Cloak of Shadows","D",120],"185311":["Crimson Vial","D",30],"5277":["Evasion","D",120]},262:{"114050":["Ascendance","C",180],"191634":["Stormkeeper","C",60],"443454":["Ancestral Swiftness","C",30],"108271":["Astral Shift","D",120],"198103":["Earth Elemental","D",180]},263:{"197214":["Sundering","C",30],"384352":["Doom Winds","C",60],"114051":["Ascendance","C",180],"108271":["Astral Shift","D",120],"198103":["Earth Elemental","D",180]},264:{"114052":["Ascendance","C",180],"108280":["Healing Tide Totem","C",180],"98008":["Spirit Link Totem","C",180],"30884":["Nature's Guardian","D",45],"108271":["Astral Shift","D",120],"198103":["Earth Elemental","D",180]},265:{"1257052":["Dark Harvest","C",60],"205180":["Summon Darkglare","C",120],"442726":["Malevolence","C",60],"108416":["Dark Pact","D",45],"104773":["Unending Resolve","D",180]},266:{"265187":["Summon Demonic Tyrant","C",60],"264130":["Power Siphon","C",30],"1276452":["Grimoire: Imp Lord","C",120],"1276467":["Grimoire: Fel Ravager","C",120],"1276672":["Summon Doomguard","C",120],"108416":["Dark Pact","D",45],"104773":["Unending Resolve","D",180]},267:{"1122":["Summon Infernal","C",90],"442726":["Malevolence","C",60],"108416":["Dark Pact","D",45],"104773":["Unending Resolve","D",180]},269:{"122470":["Touch of Karma","D",90],"1249625":["Zenith","C",90],"123904":["Invoke Xuen, the White Tiger","C",90],"392983":["Strike of the Windlord","C",35],"1248989":["Celestial Conduit","C",90],"115203":["Fortifying Brew","D",120],"120954":["Fortifying Brew","D",120],"1243287":["Diffuse Magic","D",90]},270:{"116680":["Thunder Focus Tea","C",30],"322118":["Invoke Yu'lon, the Jade Serpent","C",60],"325197":["Invoke Chi-Ji, the Red Crane","C",60],"443028":["Celestial Conduit","C",90],"115310":["Revival","C",150],"388615":["Restoral","C",150],"116849":["Life Cocoon","C",75],"115203":["Fortifying Brew","D",90],"120954":["Fortifying Brew","D",90]},577:{"258860":["Essence Break","C",40],"198013":["Eye Beam","C",40],"452497":["Abyssal Gaze","C",40],"370965":["The Hunt","C",90],"198589":["Blur","D",60],"196718":["Darkness","D",300]},581:{"204021":["Fiery Brand","D",60],"196718":["Darkness","D",300]},1467:{"375087":["Dragonrage","C",120],"370553":["Tip the Scales","C",90],"363916":["Obsidian Scales","D",90]},1468:{"357170":["Time Dilation","D",60],"363534":["Rewind","C",180],"359816":["Dream Flight","C",120],"370537":["Stasis","C",90],"370564":["Stasis","C",90],"370553":["Tip the Scales","C",90],"363916":["Obsidian Scales","D",90]},1473:{"442204":["Breath of Eons","C",120],"403631":["Breath of Eons","C",120],"404977":["Time Skip","C",180],"408233":["Bestow Weyrnstone","C",60],"370553":["Tip the Scales","C",90],"363916":["Obsidian Scales","D",90]},1480:{"1245412":["Voidblade","C",30],"1245483":["Pierce the Veil","C",30],"1246167":["The Hunt","C",90],"1259431":["Predator's Wake","C",90],"198589":["Blur","D",60],"196718":["Darkness","D",300]}}
 ABIL[581]['187827'] = ['Metamorphosis', 'D', 120]
+ABIL[64].setdefault('12472', ['Icy Veins', 'C', 120])
 ABIL[577].setdefault('191427', ['Metamorphosis', 'C', 120])
 # Все защитные, контролирующие и вспомогательные способности всех спеков (по данным WoWAnalyzer): что нажимала группа.
 UTIL = {"1247378":["Putrefy","C"],"1233448":["Dark Transformation","C"],"42650":["Army of the Dead","C"],"48792":["Icebound Fortitude","D"],"48707":["Anti-Magic Shell","D"],"51052":["Anti-Magic Zone","D"],"145629":["Anti-Magic Zone","D"],"49039":["Lichborne","D"],"48743":["Death Pact","D"],"444347":["Death Charge","U"],"47528":["Mind Freeze","U"],"48265":["Death's Advance","U"],"212552":["Wraith Walk","U"],"221562":["Asphyxiate","U"],"45524":["Chains of Ice","U"],"111673":["Control Undead","U"],"61999":["Raise Ally","U"],"49576":["Death Grip","U"],"56222":["Dark Command","U"],"207167":["Blinding Sleet","U"],"51271":["Pillar of Frost","C"],"47568":["Empower Rune Weapon","C"],"1249658":["Breath of Sindragosa","C"],"279302":["Frostwyrm's Fury","C"],"3714":["Path of Frost","U"],"55233":["Vampiric Blood","D"],"1263824":["Consumption","D"],"1263569":["Abomination Limb","U"],"122470":["Touch of Karma","D"],"1249625":["Zenith","C"],"123904":["Invoke Xuen, the White Tiger","C"],"392983":["Strike of the Windlord","C"],"1248989":["Celestial Conduit","C"],"116844":["Ring of Peace","U"],"119381":["Leg Sweep","U"],"115078":["Paralysis","U"],"116095":["Disable","U"],"109132":["Roll","U"],"115008":["Chi Torpedo","U"],"101545":["Flying Serpent Kick","U"],"116841":["Tiger's Lust","U"],"101643":["Transcendence","U"],"119996":["Transcendence: Transfer","U"],"116670":["Vivify","U"],"218164":["Detox","U"],"116705":["Spear Hand Strike","U"],"115546":["Provoke","U"],"115203":["Fortifying Brew","D"],"120954":["Fortifying Brew","D"],"1243287":["Diffuse Magic","D"],"116680":["Thunder Focus Tea","C"],"322118":["Invoke Yu'lon, the Jade Serpent","C"],"325197":["Invoke Chi-Ji, the Red Crane","C"],"443028":["Celestial Conduit","C"],"115310":["Revival","C"],"388615":["Restoral","C"],"116849":["Life Cocoon","C"],"115450":["Detox","U"],"199483":["Camouflage","U"],"1253859":["Takedown","C"],"109304":["Exhilaration","D"],"264735":["Survival of the Fittest","D"],"186265":["Aspect of the Turtle","D"],"186289":["Aspect of the Eagle","U"],"186257":["Aspect of the Cheetah","U"],"190925":["Harpoon","U"],"187707":["Muzzle","U"],"781":["Disengage","U"],"187650":["Freezing Trap","U"],"195645":["Wing Clip","U"],"34477":["Misdirection","U"],"257284":["Hunter's Mark","U"],"264667":["Primal Rage","U"],"272678":["Primal Rage","U"],"272682":["Master's Call","U"],"883":["Call Pet 1","U"],"83242":["Call Pet 2","U"],"83243":["Call Pet 3","U"],"83244":["Call Pet 4","U"],"83245":["Call Pet 5","U"],"2641":["Dismiss Pet","U"],"19577":["Intimidation","U"],"136":["Mend Pet","U"],"19574":["Bestial Wrath","C"],"5116":["Concussive Shot","U"],"147362":["Counter Shot","U"],"187698":["Tar Trap","U"],"5384":["Feign Death","U"],"1543":["Flare","U"],"288613":["Trueshot","C"],"19801":["Tranquilizing Shot","U"],"466904":["Harrier's Cry","U"],"474421":["Intimidation","U"],"853":["Hammer of Justice","U"],"642":["Divine Shield","D"],"498":["Divine Protection","D"],"4987":["Cleanse","U"],"633":["Lay on Hands","U"],"471195":["Lay on Hands","U"],"1044":["Blessing of Freedom","U"],"317920":["Concentration Aura","U"],"465":["Devotion Aura","U"],"32223":["Crusader Aura","U"],"10326":["Turn Evil","U"],"190784":["Divine Steed","U"],"96231":["Rebuke","U"],"115750":["Blinding Light","U"],"31884":["Avenging Wrath","C"],"1022":["Blessing of Protection","U"],"6940":["Blessing of Sacrifice","C"],"375576":["Divine Toll","C"],"53563":["Beacon of Light","U"],"31821":["Aura Mastery","C"],"216331":["Avenging Crusader","C"],"156910":["Beacon of Faith","U"],"1289728":["Holy Armaments","C"],"432472":["Sacred Weapon","C"],"1241275":["Tyr's Deliverance","C"],"432459":["Holy Armaments","C"],"31850":["Ardent Defender","D"],"86659":["Guardian of Ancient Kings","D"],"212641":["Guardian of Ancient Kings","D"],"389539":["Sentinel","C"],"204018":["Blessing of Spellwarding","D"],"213644":["Cleanse Toxins","U"],"62124":["Hand of Reckoning","U"],"391054":["Intercession","U"],"255937":["Wake of Ashes","C"],"343527":["Execution Sentence","C"],"403876":["Divine Protection","D"],"5502":["Sense Undead","U"],"185313":["Shadow Dance","C"],"121471":["Shadow Blades","C"],"426591":["Goremaw's Bite","C"],"280719":["Secret Technique","C"],"1856":["Vanish","C"],"1264764":["Shuriken Tornado","C"],"31224":["Cloak of Shadows","D"],"185311":["Crimson Vial","D"],"5277":["Evasion","D"],"1966":["Feint","D"],"36554":["Shadowstep","U"],"2983":["Sprint","U"],"57934":["Tricks of the Trade","U"],"2094":["Blind","U"],"1833":["Cheap Shot","U"],"1725":["Distract","U"],"1766":["Kick","U"],"408":["Kidney Shot","U"],"114018":["Shroud of Concealment","U"],"6770":["Sap","U"],"1804":["Pick Lock","U"],"921":["Pick Pocket","U"],"343160":["Premeditation","U"],"13750":["Adrenaline Rush","C"],"469779":["Thistle Tea","C"],"1298826":["Thistle Tea","C"],"271877":["Blade Rush","C"],"51690":["Killing Spree","C"],"381989":["Keep It Rolling","C"],"1277933":["Preparation","C"],"195457":["Grappling Hook","U"],"1776":["Gouge","U"],"5938":["Shiv","U"],"385627":["Kingsbane","C"],"357170":["Time Dilation","D"],"363534":["Rewind","C"],"359816":["Dream Flight","C"],"370537":["Stasis","C"],"370564":["Stasis","C"],"370553":["Tip the Scales","C"],"374251":["Cauterizing Flame","U"],"374227":["Zephyr","U"],"358385":["Landslide","U"],"365585":["Expunge","U"],"351338":["Quell","U"],"1264378":["Unravel","U"],"372048":["Oppressing Roar","U"],"370665":["Rescue","U"],"374968":["Time Spiral","U"],"406732":["Spatial Paradox","U"],"358267":["Hover","U"],"390386":["Fury of the Aspects","U"],"368970":["Tail Swipe","U"],"357214":["Wing Buffet","U"],"363916":["Obsidian Scales","D"],"442204":["Breath of Eons","C"],"403631":["Breath of Eons","C"],"404977":["Time Skip","C"],"408233":["Bestow Weyrnstone","C"],"375087":["Dragonrage","C"],"153561":["Meteor","C"],"190319":["Combustion","C"],"11426":["Ice Barrier","D"],"235313":["Blazing Barrier","D"],"235450":["Prismatic Barrier","D"],"45438":["Ice Block","D"],"113724":["Ring of Frost","U"],"212653":["Shimmer","U"],"475":["Remove Curse","U"],"30449":["Spellsteal","U"],"342245":["Alter Time","U"],"414664":["Mass Invisibility","U"],"55342":["Mirror Image","U"],"110959":["Greater Invisibility","U"],"383121":["Mass Polymorph","U"],"365350":["Arcane Surge","C"],"12051":["Evocation","C"],"205025":["Presence of Mind","C"],"472433":["Evangelism","C"],"421453":["Ultimate Penitence","C"],"33206":["Pain Suppression","D"],"19236":["Desperate Prayer","D"],"62618":["Power Word: Barrier","C"],"527":["Purify","U"],"32375":["Mass Dispel","U"],"528":["Dispel Magic","U"],"121536":["Angelic Feather","U"],"586":["Fade","D"],"73325":["Leap of Faith","U"],"605":["Mind Control","U"],"205364":["Dominate Mind","U"],"9484":["Shackle Horror","U"],"8122":["Psychic Scream","U"],"1706":["Levitate","U"],"10060":["Power Infusion","C"],"200183":["Apotheosis","C"],"64843":["Divine Hymn","C"],"64844":["Divine Hymn","C"],"47788":["Guardian Spirit","U"],"27827":["Spirit of Redemption","U"],"21562":["Power Word: Fortitude","U"],"228260":["Voidform","C"],"451235":["Voidwraith","C"],"47585":["Dispersion","D"],"15487":["Silence","U"],"15286":["Vampiric Embrace","U"],"453":["Mind Soothe","U"],"2096":["Mind Vision","U"],"213634":["Purify Disease","U"],"232698":["Shadowform","U"],"2006":["Resurrection","U"],"132158":["Nature's Swiftness","C"],"102342":["Ironbark","C"],"33891":["Incarnation: Tree of Life","C"],"29166":["Innervate","C"],"22842":["Frenzied Regeneration","D"],"5211":["Mighty Bash","U"],"99":["Incapacitating Roar","U"],"33786":["Cyclone","U"],"2637":["Hibernate","U"],"61391":["Typhoon","U"],"102359":["Mass Entanglement","U"],"339":["Entangling Roots","U"],"102793":["Ursol's Vortex","U"],"2908":["Soothe","U"],"22812":["Barkskin","D"],"102401":["Wild Charge","U"],"102383":["Wild Charge","U"],"49376":["Wild Charge","U"],"16979":["Wild Charge","U"],"102417":["Wild Charge","U"],"106898":["Stampeding Roar","U"],"77764":["Stampeding Roar","U"],"77761":["Stampeding Roar","U"],"108291":["Heart of the Wild","C"],"108292":["Heart of the Wild","C"],"108293":["Heart of the Wild","C"],"108294":["Heart of the Wild","C"],"2782":["Remove Corruption","U"],"20484":["Rebirth","U"],"6795":["Growl","U"],"22570":["Maim","U"],"106839":["Skull Bash","U"],"93985":["Skull Bash","U"],"1850":["Dash","U"],"252216":["Tiger Dash","U"],"61336":["Survival Instincts","D"],"50334":["Berserk","C"],"102558":["Incarnation: Guardian of Ursoc","C"],"155835":["Bristling Fur","C"],"204066":["Lunar Beam","C"],"1252871":["Red Moon","C"],"205636":["Force of Nature","C"],"202770":["Fury of Elune","C"],"78675":["Solar Beam","U"],"102543":["Incarnation: Avatar of Ashamane","C"],"106951":["Berserk","C"],"391528":["Convoke the Spirits","C"],"5217":["Tiger's Fury","C"],"274837":["Feral Frenzy","C"],"1243807":["Frantic Frenzy","C"],"1244258":["Chomp","C"],"5215":["Prowl","U"],"102547":["Prowl","U"],"50769":["Revive","U"],"193753":["Dreamwalk","U"],"202168":["Impending Victory","D"],"107574":["Avatar","C"],"386208":["Defensive Stance","D"],"23920":["Spell Reflection","D"],"97462":["Rallying Cry","D"],"384110":["Wrecking Throw","U"],"64382":["Shattering Throw","U"],"100":["Charge","U"],"52174":["Heroic Leap","U"],"3411":["Intervene","U"],"107570":["Storm Bolt","U"],"6552":["Pummel","U"],"18499":["Berserker Rage","U"],"57755":["Heroic Throw","U"],"5246":["Intimidating Shout","U"],"12323":["Piercing Howl","U"],"1715":["Hamstring","U"],"6673":["Battle Shout","U"],"355":["Taunt","U"],"1719":["Recklessness","C"],"385059":["Odyn's Fury","C"],"184364":["Enraged Regeneration","D"],"1244088":["Interpose","U"],"46968":["Shockwave","U"],"384100":["Berserker Shout","U"],"34428":["Victory Rush","U"],"2565":["Shield Block","D"],"147833":["Intervene","U"],"316531":["Intervene","U"],"1160":["Demoralizing Shout","D"],"386071":["Disrupting Shout","U"],"871":["Shield Wall","D"],"385954":["Shield Charge","C"],"1257052":["Dark Harvest","C"],"205180":["Summon Darkglare","C"],"442726":["Malevolence","C"],"111400":["Burning Rush","U"],"234153":["Drain Life","U"],"6789":["Mortal Coil","U"],"20707":["Soulstone","U"],"111771":["Demonic Gateway","U"],"108503":["Grimoire of Sacrifice","U"],"710":["Banish","U"],"6201":["Create Healthstone","U"],"29893":["Create Soulwell","U"],"1098":["Enslave Demon","U"],"126":["Eye of Kilrogg","U"],"5782":["Fear","U"],"1714":["Curse of Tongues","U"],"702":["Curse of Weakness","U"],"440057":["Curse of the Satyr","U"],"334275":["Curse of Exhaustion","U"],"755":["Health Funnel","U"],"688":["Summon Imp","U"],"697":["Summon Voidwalker","U"],"712":["Summon Succubus","U"],"691":["Summon Felhunter","U"],"30283":["Shadowfury","U"],"5697":["Unending Breath","U"],"5484":["Howl of Terror","U"],"119905":["Singe Magic","U"],"108416":["Dark Pact","D"],"104773":["Unending Resolve","D"],"333889":["Fel Domination","U"],"48018":["Demonic Circle Summon","U"],"48020":["Demonic Circle Teleport","U"],"385899":["Soulburn","U"],"265187":["Summon Demonic Tyrant","C"],"264130":["Power Siphon","C"],"1276452":["Grimoire: Imp Lord","C"],"1276467":["Grimoire: Fel Ravager","C"],"1276672":["Summon Doomguard","C"],"30146":["Summon Felguard","U"],"1122":["Summon Infernal","C"],"187827":["Metamorphosis","D"],"204021":["Fiery Brand","D"],"203720":["Demon Spikes","D"],"202137":["Sigil of Silence","U"],"202138":["Sigil of Chains","U"],"207407":["Soul Carver","U"],"189110":["Infernal Strike","U"],"204157":["Throw Glaive","U"],"183752":["Disrupt","U"],"185245":["Torment","U"],"188501":["Spectral Sight","U"],"179057":["Chaos Nova","U"],"278326":["Consume Magic","U"],"196718":["Darkness","D"],"207684":["Sigil of Misery","U"],"442294":["Reaver's Glaive","C"],"258860":["Essence Break","C"],"195072":["Fel Rush","U"],"198013":["Eye Beam","C"],"452497":["Abyssal Gaze","C"],"370965":["The Hunt","C"],"200166":["Metamorphosis","C"],"198589":["Blur","D"],"1234796":["Shift","U"],"1245412":["Voidblade","C"],"1245483":["Pierce the Veil","C"],"1246167":["The Hunt","C"],"1259431":["Predator's Wake","C"],"114052":["Ascendance","C"],"108280":["Healing Tide Totem","C"],"98008":["Spirit Link Totem","C"],"30884":["Nature's Guardian","D"],"212048":["Ancestral Vision","U"],"77130":["Purify Spirit","U"],"2825":["Bloodlust","U"],"32182":["Heroism","U"],"462854":["Skyfury","U"],"2645":["Ghost Wolf","U"],"108271":["Astral Shift","D"],"21169":["Reincarnation","D"],"198103":["Earth Elemental","D"],"57994":["Wind Shear","U"],"51886":["Cleanse Spirit","U"],"79206":["Spiritwalker's Grace","U"],"370":["Purge","U"],"378773":["Greater Purge","U"],"58875":["Spirit Walk","U"],"192063":["Gust of Wind","U"],"51514":["Hex","U"],"108287":["Totemic Projection","U"],"192058":["Capacitor Totem","U"],"8143":["Tremor Totem","U"],"192077":["Wind Rush Totem","U"],"51485":["Earthgrab Totem","U"],"383013":["Poison Cleansing Totem","U"],"2484":["Earthbind Totem","U"],"1221348":["Surging Totem Recall","U"],"114050":["Ascendance","C"],"191634":["Stormkeeper","C"],"196884":["Feral Lunge","U"],"197214":["Sundering","C"],"1218090":["Primordial Storm","C"],"384352":["Doom Winds","C"],"114051":["Ascendance","C"]}
@@ -334,6 +343,28 @@ STR = {
     'cs_aggro': ('Моби на інших гравцях: %d ударів', 'Mobs on other players: %d hits', 'Mobs auf anderen Spielern: %d Treffer', 'Mob su altri giocatori: %d colpi', 'Monstres sur d’autres joueurs : %d coups', '怪物攻击其他玩家：%d 次', 'Мобы на других игроках: %d ударов'),
     'sum_pull': ('Пул %d · %s', 'Pull %d · %s', 'Pull %d · %s', 'Pull %d · %s', 'Pull %d · %s', '第 %d 波 · %s', 'Пулл %d · %s'),
     'sum_pull_n': ('Подія по секундах. Натискання на пак на карті або на рядок таблиці відкриває його пул.', 'Events by the second. Click a pack on the map or a table row to open its pull.', 'Ereignisse sekundengenau. Klick auf ein Paket auf der Karte oder eine Tabellenzeile öffnet den Pull.', 'Eventi al secondo. Clicca un gruppo sulla mappa o una riga della tabella per aprire il pull.', 'Événements à la seconde. Cliquez un pack sur la carte ou une ligne du tableau pour ouvrir le pull.', '按秒的事件。点击地图上的怪群或表格行打开该波。', 'События по секундам. Нажатие на пак на карте или на строку таблицы открывает его пулл.'),
+    'f_lust': ('%s: час для зілля і кулдаунів', '%s: time for potion and cooldowns', '%s: Zeit für Trank und Cooldowns', '%s: momento per pozione e cooldown', '%s : moment pour la potion et les CD', '%s：喝药水、开爆发', '%s: время для зелья и кулдаунов'),
+    'lust_pot': ('Бойове зілля під Жагу крові', 'Combat potion during Bloodlust', 'Kampftrank während Kampfrausch', 'Pozione da combattimento durante Brama di sangue', 'Potion de combat pendant Furie sanguinaire', '嗜血期间喝了战斗药水', 'Боевое зелье под Жажду крови'),
+    'lust_nopot': ('Жага крові пройшла без бойового зілля', 'Bloodlust went by without a combat potion', 'Kampfrausch ohne Kampftrank', 'Brama di sangue senza pozione da combattimento', 'Furie sanguinaire sans potion de combat', '嗜血期间没有喝战斗药水', 'Жажда крови прошла без боевого зелья'),
+    'tip_lust_nopot': ('Пий бойове зілля в перші секунди Жаги крові: ефекти складаються.', 'Drink your combat potion in the first seconds of Bloodlust: the effects stack.', 'Trink den Kampftrank in den ersten Sekunden von Kampfrausch: die Effekte addieren sich.', 'Bevi la pozione nei primi secondi di Brama di sangue: gli effetti si sommano.', 'Bois ta potion dans les premières secondes de Furie sanguinaire : les effets se cumulent.', '嗜血开始的头几秒喝战斗药水：效果叠加。', 'Пей боевое зелье в первые секунды Жажды крови: эффекты складываются.'),
+    'kn_lust_nopot': ('Жага крові без зілля', 'Bloodlust without potion', 'Kampfrausch ohne Trank', 'Brama di sangue senza pozione', 'Furie sanguinaire sans potion', '嗜血没喝药', 'Жажда крови без зелья'),
+    'it_hs': ('камінь здоров’я', 'Healthstone', 'Gesundheitsstein', 'Pietra della salute', 'Pierre de soins', '治疗石', 'камень здоровья'),
+    'it_hpot': ('лікувальне зілля', 'healing potion', 'Heiltrank', 'pozione curativa', 'potion de soins', '治疗药水', 'лечебное зелье'),
+    'c_hs': ('не використано: %s', 'not used: %s', 'nicht benutzt: %s', 'non usato: %s', 'non utilisé : %s', '未使用：%s', 'не использовано: %s'),
+    'death_hs': ('Смерть на %s, а було доступно: %s', 'Death at %s while available: %s', 'Tod bei %s, verfügbar war: %s', 'Morte a %s, era disponibile: %s', 'Mort à %s, disponible : %s', '%s 死亡，当时可用：%s', 'Смерть на %s, а было доступно: %s'),
+    'tip_death_hs': ('Коли здоров’я падає нижче половини, а захисти на відкаті, тисни камінь здоров’я або лікувальне зілля.', 'When health drops below half and defensives are on cooldown, use a Healthstone or healing potion.', 'Fällt die Gesundheit unter die Hälfte und Defensives sind auf Cooldown, nutze Gesundheitsstein oder Heiltrank.', 'Quando la salute scende sotto metà e i difensivi sono in ricarica, usa Pietra della salute o pozione curativa.', 'Quand ta vie passe sous la moitié et que tes défensifs sont en recharge, utilise une Pierre de soins ou une potion de soins.', '血量低于一半且减伤在冷却时，吃治疗石或治疗药水。', 'Когда здоровье ниже половины, а защиты на откате, жми камень здоровья или лечебное зелье.'),
+    'kn_death_hs': ('Камінь або зілля не натиснуті', 'Healthstone or potion not used', 'Stein oder Trank nicht genutzt', 'Pietra o pozione non usate', 'Pierre ou potion non utilisée', '未用治疗石或药水', 'Камень или зелье не нажаты'),
+    'c_gdef': ('групова защита була готова: %s', 'a group defensive was ready: %s', 'Gruppen-Defensive war bereit: %s', 'difensivo di gruppo pronto: %s', 'défensif de groupe disponible : %s', '团队减伤已就绪：%s', 'групповая защита была готова: %s'),
+    'gdef_ready': ('Помер %s, а твій груповий захист був готовий: %s', '%s died while your group defensive was ready: %s', '%s starb, deine Gruppen-Defensive war bereit: %s', '%s è morto, il tuo difensivo di gruppo era pronto: %s', '%s est mort, ton défensif de groupe était prêt : %s', '%s 死亡时你的团队减伤已就绪：%s', 'Умер %s, а твоя групповая защита была готова: %s'),
+    'tip_gdef_ready': ('Групову защиту тисни перед сильним ударом по всій групі, а не після смерті.', 'Use your group defensive before a big group-wide hit, not after a death.', 'Nutze die Gruppen-Defensive vor großem Gruppenschaden, nicht nach einem Tod.', 'Usa il difensivo di gruppo prima di un colpo forte su tutti, non dopo una morte.', 'Utilise ton défensif de groupe avant un gros dégât de groupe, pas après une mort.', '在全团大伤害之前开团队减伤，而不是死人之后。', 'Групповую защиту жми перед сильным ударом по всей группе, а не после смерти.'),
+    'kn_gdef_ready': ('Групова защита не натиснута', 'Group defensive not used', 'Gruppen-Defensive nicht genutzt', 'Difensivo di gruppo non usato', 'Défensif de groupe non utilisé', '未使用团队减伤', 'Групповая защита не нажата'),
+    'sum_kicks_t': ('Збиття по кастах', 'Interrupts by cast', 'Unterbrechungen nach Zauber', 'Interruzioni per lancio', 'Interruptions par sort', '按施法统计打断', 'Прерывания по кастам'),
+    'th_cast': ('Каст', 'Cast', 'Zauber', 'Lancio', 'Sort', '施法', 'Каст'),
+    'th_kicked': ('Збили', 'Interrupted by', 'Unterbrochen von', 'Interrotto da', 'Interrompu par', '打断者', 'Сбили'),
+    'th_passed': ('Пройшло', 'Went through', 'Durchgekommen', 'Passati', 'Passés', '读条成功', 'Прошло'),
+    'th_ready': ('Було готове у', 'Kick was ready for', 'Unterbrechung bereit bei', 'Interruzione pronta per', 'Interruption prête chez', '打断就绪者', 'Было готово у'),
+    'th_forces': ('Сили', 'Forces', 'Kräfte', 'Forze', 'Forces', '进度', 'Силы'),
+    'combat_forces': ('Сили ворога: %s за пул · всього %s', 'Enemy forces: %s this pull · %s total', 'Feindliche Kräfte: %s in diesem Pull · %s gesamt', 'Forze nemiche: %s in questo pull · %s in totale', 'Forces ennemies : %s ce pull · %s au total', '敌方进度：本波 %s · 总计 %s', 'Силы врага: %s за пулл · всего %s'),
     'sum_pull_why': ('З чого складається підсумок', 'What the total is made of', 'Woraus sich die Summe ergibt', 'Da cosa è composto il totale', 'De quoi se compose le total', '合计由什么组成', 'Из чего складывается итог'),
     'sum_pull_total': ('Підсумок пулу', 'Pull total', 'Pull-Summe', 'Totale del pull', 'Total du pull', '本波合计', 'Итог пулла'),
     'sum_pulls_t': ('Пули', 'Pulls', 'Pulls', 'Pull', 'Pulls', '各波', 'Пуллы'),
@@ -531,6 +562,19 @@ def feed_ref(txt):
     return ('', '', '')
 
 
+def forces_pct(cm, kills):
+    """Вклад убитых мобов в счёт подземелья по данным MDT, в процентах. None, если подземелья нет в данных."""
+    d = MDT.get(str(cm)) if cm else None
+    if not d or not d.get('total'):
+        return None
+    cnt = {str(m['id']): m['count'] for m in d['mobs']}
+    return 100.0 * sum(cnt.get(k, 0) for k in kills) / d['total']
+
+
+def pct_s(x, plus=False):
+    return ('+' if plus else '') + ('%.1f%%' % x).replace('.0%', '%')
+
+
 def signed(n):
     return ('+%d' % n) if n >= 0 else ('−%d' % -n)
 
@@ -591,6 +635,8 @@ class Stat:
         self.rem = 0
         self.px = self.py = 0.0
         self.pn = 0
+        self.pots = []       # время боевых зелий
+        self.death_hs = []   # (время смерти, [что не использовано: камень, лечебное зелье])
 
 
 class Pull:
@@ -610,6 +656,9 @@ class Pull:
         self.dead = set()
         self.wipe = False
         self.pos = None
+        self.lust = None      # время Жажды крови в этом пулле
+        self.ints = []        # (кто сбил, ID каста, название каста)
+        self.passes = []      # (ID каста, название, [у кого было готово прерывание])
 
     @property
     def dur(self):
@@ -649,6 +698,9 @@ class Engine:
         self.active = set()     # игроки, замеченные в текущем ключе: прошлый состав не влияет на новый
         self.left = False       # после конца ключа группа ушла в другую зону
         self.key_seq = 0        # растёт при каждом сбросе, окно по нему возвращается к последнему пуллу
+        self.last_pot = {}      # guid -> время последнего зелья (общий откат боевых и лечебных)
+        self.last_hs = {}       # guid -> время последнего камня здоровья
+        self.last_lust = -999.0
         self.version = 0
         self.errors = 0
         self.lines = 0
@@ -788,9 +840,15 @@ class Engine:
                     if f[9] in KICKS:
                         self.kick[sg] = (f[9], t)
                         self.names[f[9]] = f[10]
-                    if f[9] in EXT_CD:
+                    if f[9] in EXT_CD or f[9] in GROUP_DEF:
                         self.known.setdefault(sg, {})[f[9]] = t
                         self.names[f[9]] = f[10]
+                    if f[9] in POTS or f[9] in HPOTS:
+                        self.last_pot[sg] = t
+                        if f[9] in POTS and self.cur is not None:
+                            self.cur.stats[sg].pots.append(t)
+                    if f[9] in HSTONE:
+                        self.last_hs[sg] = t
                     if f[9] == REM_ID and self.cur is not None:
                         self.cur.stats[sg].rem += 1
                     if f[9] in RACIALS or f[9] in ABIL.get(self.players[sg].spec_id, ()):
@@ -808,6 +866,7 @@ class Engine:
                 c = self.casting.pop(f[1], None)
                 if c and c[0] == f[9] and f[9] in self.kickable and self.cur is not None:
                     self.cur.passed += 1
+                    self.cur.passes.append((c[0], c[1], sorted(g for g, (sid, used) in self.kick.items() if t - used >= KICKS[sid] and g in self.active)))
                     for g, (sid, used) in self.kick.items():
                         if t - used >= KICKS[sid]:
                             st = self.cur.stats[g]
@@ -851,12 +910,19 @@ class Engine:
                     st.kick_names.append(f[13])
                     st.feed.append((t, 2, L('f_kick', f[13], sid=f[12])))
                     self.cur.kicked += 1
+                    self.cur.ints.append((sg, f[12], f[13]))
         elif ev == 'SPELL_DISPEL':
             sg = self._grp(f[1], f[2], f[3])
             if sg and self.cur is not None:
                 self.cur.stats[sg].dispels += 1
                 self.cur.stats[sg].feed.append((t, 1, L('f_dispel', f[13], sid=f[12])))
         elif ev in ('SPELL_AURA_APPLIED', 'SPELL_AURA_REMOVED'):
+            if ev == 'SPELL_AURA_APPLIED' and f[9] in LUST and f[5] in self.players and t - self.last_lust > 60:
+                self.last_lust = t
+                cur = self._touch(t)
+                cur.lust = t
+                for x in self.active:
+                    cur.stats[x].feed.append((t, 0, L('f_lust', f[10])))
             if ev == 'SPELL_AURA_APPLIED' and f[5] in self.players and not f[1].startswith('Player-') and f[9] not in DANGER['dispel']:
                 k = self.danger_names.get(f[10])
                 if k and k[0] in ('dispel', 'kick') and t - k[1] < 15 and f[9] not in DANGER['avoid']:
@@ -1092,6 +1158,25 @@ class Engine:
         if unused:
             causes.append(L('c_def', unused[:3]))
             resp.append(pl.short)
+        spare = []
+        if any(self.players[x].cls == 'wlk' for x in self.active if x in self.players) and t - self.last_hs.get(g, -999) >= HS_CD:
+            spare.append(L('it_hs'))
+        if t - self.last_pot.get(g, -999) >= POT_CD:
+            spare.append(L('it_hpot'))
+        if spare and hits:
+            causes.append(L('c_hs', spare))
+            resp.append(pl.short)
+            cur.stats[g].death_hs.append((t, spare))
+        gdef = []
+        for x in self.active:
+            if x == g or x in cur.dead or x not in self.players:
+                continue
+            for sid, last in self.known.get(x, {}).items():
+                if sid in GROUP_DEF and last + GROUP_DEF[sid] <= t:
+                    gdef.append((x, self.names.get(sid, sid)))
+        if gdef:
+            causes.append(L('c_gdef', ['%s (%s)' % (nm, self.players[x].short) for x, nm in gdef[:3]]))
+            resp += [self.players[x].short for x, _ in gdef]
         if g == tank and g in self.mit_seen and g not in self.mit_since:
             causes.append(L('c_mit'))
             resp.append(pl.short)
@@ -1192,6 +1277,27 @@ class Engine:
                 lines.append((-12, L('death_def', clock(d - p.t0), ready[:3]), 'death_def'))
             else:
                 lines.append((-10, L('death', clock(d - p.t0)), 'death'))
+        for d, spare in st.death_hs:
+            lines.append((-2, L('death_hs', clock(d - p.t0), spare), 'death_hs'))
+        # тиммейт умер, а у этого игрока была готова групповая защита
+        mine = self.known.get(pl.guid, {})
+        for g2 in p.stats:
+            if g2 == pl.guid or g2 not in self.players:
+                continue
+            hit = next(((d, [self.names.get(sid, sid) for sid, last in mine.items() if sid in GROUP_DEF and last + GROUP_DEF[sid] <= d])
+                        for d in p.stats[g2].deaths), None)
+            if hit and hit[1] and pl.guid not in p.dead:
+                lo += 2
+                lines.append((-2, L('gdef_ready', self.players[g2].short, hit[1][:2]), 'gdef_ready'))
+                break
+        # Жажда крови: боевое зелье в её окне у бойцов
+        if p.lust is not None and role == D and not (st.deaths and min(st.deaths) < p.lust + 5):
+            hi += 1
+            lo += 2
+            if any(p.lust - 8 <= x <= p.lust + 40 for x in st.pots):
+                lines.append((1, L('lust_pot'), 'lust_pot'))
+            else:
+                lines.append((-2, L('lust_nopot'), 'lust_nopot'))
         if (p.boss or dur >= 40) and not st.deaths:
             held = self._ready(pl, 'C', p.t0, since=p.t0)
             spec_tab = ABIL.get(pl.spec_id, {})
@@ -2020,6 +2126,7 @@ details small{display:block}
 .scat-l{font-size:13px;color:#D6CEE8;line-height:1.5}
 .smid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .spanel{background:rgba(var(--panel),.72);backdrop-filter:blur(10px);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.cforces{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);font-size:15px;font-weight:600;letter-spacing:.2px}
 .swhy{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}.swhy .srow{grid-template-columns:1fr auto}.smap{flex:999 1 560px}.sfeed{flex:1 1 340px}
 .smapbox{position:relative;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.22)}
 .smapbox img{display:block;width:100%}
@@ -2154,7 +2261,7 @@ function render(s) {
     + (s.up.status ? '<small style="padding:2px 10px;opacity:.75">' + esc(s.up.status) + '</small>' : '') + '</div>';
   if (s.update) h += '<div class="panel" style="flex-direction:row;align-items:center;justify-content:space-between;padding:8px 12px"><small>' + esc(s.update.text) + '</small><button class="glass btn" data-a="do=update">' + esc(s.t.upd_get) + '</button></div>';
   if (s.combat) {
-    h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small></div>';
+    h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small>' + (s.forces ? '<div class="cforces">' + esc(s.forces) + '</div>' : '') + '</div>';
   } else if (!s.pull) {
     h += '<div class="empty">' + esc(s.t.first) + '</div>';
   } else if (s.show_sum && s.summary) {
@@ -2186,8 +2293,10 @@ function render(s) {
       + S.feed.map(f => feedRow(f, s.sel, 'srow')).join('')
       + (S.pull_lines && S.pull_lines.length ? '<div class="swhy"><div class="xh">' + esc(s.t.sum_pull_why) + '</div>' + S.pull_lines.map(l => '<div class="srow"><span>' + esc(l[1]) + '</span><b class="' + cls(l[0]) + '">' + sign(l[0]) + '</b></div>').join('') + '</div>' : '')
       + '<div class="srow stotal"><span>' + esc(s.t.sum_pull_total) + '</span><b class="' + cls(S.pull_pts) + '">' + sign(S.pull_pts) + '</b></div></div></section>';
-    h += '<section class="spanel"><h2>' + esc(s.t.sum_pulls_t) + '</h2><table><thead><tr><th>' + esc(s.t.th_n) + '</th><th>' + esc(s.t.th_pull) + '</th><th>' + esc(s.t.th_dur) + '</th><th>' + esc(s.t.th_pts) + '</th><th>' + esc(s.t.th_note) + '</th></tr></thead><tbody>'
-      + S.rows.map(r => '<tr class="' + (r.sel ? 'sel' : '') + '" data-a="do=sumpull&i=' + r.n + '"><td>' + r.n + '</td><td>' + esc(r.name) + '</td><td>' + r.dur + '</td><td class="' + cls(r.pts) + '">' + sign(r.pts) + '</td><td>' + esc(r.note) + '</td></tr>').join('') + '</tbody></table></section>';
+    h += '<section class="spanel"><h2>' + esc(s.t.sum_pulls_t) + '</h2><table><thead><tr><th>' + esc(s.t.th_n) + '</th><th>' + esc(s.t.th_pull) + '</th><th>' + esc(s.t.th_dur) + '</th><th>' + esc(s.t.th_forces) + '</th><th>' + esc(s.t.th_pts) + '</th><th>' + esc(s.t.th_note) + '</th></tr></thead><tbody>'
+      + S.rows.map(r => '<tr class="' + (r.sel ? 'sel' : '') + '" data-a="do=sumpull&i=' + r.n + '"><td>' + r.n + '</td><td>' + esc(r.name) + '</td><td>' + r.dur + '</td><td>' + esc(r.forces) + '</td><td class="' + cls(r.pts) + '">' + sign(r.pts) + '</td><td>' + esc(r.note) + '</td></tr>').join('') + '</tbody></table></section>';
+    if (S.kicks && S.kicks.length) h += '<section class="spanel"><h2>' + esc(s.t.sum_kicks_t) + '</h2><table class="ktab"><thead><tr><th>' + esc(s.t.th_cast) + '</th><th>' + esc(s.t.th_kicked) + '</th><th>' + esc(s.t.th_passed) + '</th><th>' + esc(s.t.th_ready) + '</th></tr></thead><tbody>'
+      + S.kicks.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.by) + '</td><td class="' + (r.passed ? 'minus' : '') + '">' + r.passed + '</td><td>' + esc(r.ready) + '</td></tr>').join('') + '</tbody></table></section>';
     h += '<section class="sbot"><div class="spanel sfix"><h2>' + esc(s.t.sum_fix) + '</h2>' + (S.fixes.length ? '<ol>' + S.fixes.map(f => '<li>' + esc(f) + '</li>').join('') + '</ol>' : '<div class="ssm">' + esc(s.t.sum_none) + '</div>')
       + '<div class="slinks"><button class="glass slnk sacc" data-a="do=sum">' + esc(s.t.sum_back2) + '</button>' + w.links.map((l, i) => '<a class="glass slnk" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('')
       + (S.cmp_open ? '' : '<button class="glass slnk" data-a="do=cmp">' + esc(s.t.cmp_btn) + '</button>') + '</div>'
@@ -2281,7 +2390,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pull_why', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pull_why', 'sum_kicks_t', 'th_cast', 'th_kicked', 'th_passed', 'th_ready', 'th_forces', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -2818,6 +2927,11 @@ class Controller:
                 # Безопасный режим: пока идёт бой, окно получает только статус и таймер.
                 # Баллы, разбор и живой лог обновляются после окончания пулла.
                 out['combat'] = True
+                cm = (e.key or {}).get('cm')
+                now = forces_pct(cm, e.cur.kills) if e.cur is not None else None
+                if now is not None:
+                    done = sum(forces_pct(cm, q.kills) or 0 for q in e.pulls)
+                    out['forces'] = tr('combat_forces', pct_s(now, True), pct_s(min(100.0, done + now)))
                 return out
             if not e.pulls:
                 return out
@@ -2863,8 +2977,8 @@ class Controller:
                 out['summary'] = self._summary()
             return out
 
-    CATS = (('surv', ('death', 'death_def', 'mit', 'ext_ready', 'oom'), '#B8E3F2', 'shield'),
-            ('rot', ('active', 'idle', 'overcap', 'cds', 'overheal', 'rem_ok', 'rem_low'), '#F2A0B7', 'flame'),
+    CATS = (('surv', ('death', 'death_def', 'death_hs', 'mit', 'ext_ready', 'gdef_ready', 'oom'), '#B8E3F2', 'shield'),
+            ('rot', ('active', 'idle', 'overcap', 'cds', 'overheal', 'rem_ok', 'rem_low', 'lust_pot', 'lust_nopot'), '#F2A0B7', 'flame'),
             ('util', ('kick', 'missed', 'dispel'), '#F0D9A0', 'bolt'),
             ('mech', ('avoid', 'aggro'), '#BFE8C8', 'warn'))
 
@@ -3051,7 +3165,25 @@ class Controller:
             neg = [x for x in rr['lines'] if x[0] < 0]
             pos = [x for x in rr['lines'] if x[0] > 0]
             note = str(min(neg, key=lambda x: x[0])[1]) if neg else (str(max(pos, key=lambda x: x[0])[1]) if pos else '')
-            rows.append({'n': q.n, 'name': str(q.name), 'dur': clock(q.dur), 'pts': rr['pts'], 'note': note, 'sel': q.n - 1 == i})
+            fp = forces_pct(k.get('cm') if k else None, q.kills)
+            rows.append({'n': q.n, 'name': str(q.name), 'dur': clock(q.dur), 'pts': rr['pts'], 'note': note, 'sel': q.n - 1 == i,
+                         'forces': pct_s(fp, True) if fp else '—'})
+        # прерывания по кастам за весь ключ: кто сбивал, сколько прошло, у кого прерывание было готово
+        kt = {}
+        for q in e.pulls:
+            for g2, sid, nm in q.ints:
+                r2 = kt.setdefault(sid, {'name': str(nm), 'by': Counter(), 'passed': 0, 'ready': Counter()})
+                if g2 in e.players:
+                    r2['by'][e.players[g2].short] += 1
+            for sid, nm, ready in q.passes:
+                r2 = kt.setdefault(sid, {'name': str(nm), 'by': Counter(), 'passed': 0, 'ready': Counter()})
+                r2['passed'] += 1
+                for g2 in ready:
+                    if g2 in e.players:
+                        r2['ready'][e.players[g2].short] += 1
+        kicks = [{'sid': sid, 'name': r2['name'], 'by': ', '.join('%s %d' % x for x in r2['by'].most_common()) or '—',
+                  'passed': r2['passed'], 'ready': ', '.join('%s %d' % x for x in r2['ready'].most_common()) or '—'}
+                 for sid, r2 in sorted(kt.items(), key=lambda kv: -(kv[1]['passed'] * 100 + sum(kv[1]['by'].values())))]
         fixes = [tr('sum_fix_line', tr('kn_' + kd) if ('kn_' + kd) in STR else kd, count[kd], -v, tr('tip_' + kd) if ('tip_' + kd) in STR else '')
                  for kd, v in sorted(cost.items(), key=lambda kv: kv[1])[:3]]
         return {
@@ -3062,7 +3194,7 @@ class Controller:
             'wcl': w,
             'party': party, 'cats': cats,
             'route': self._route_view(i),
-            'pull_title': tr('sum_pull', p.n, str(p.name)), 'feed': feed, 'pull_pts': r['pts'], 'pull_lines': pull_lines,
+            'pull_title': tr('sum_pull', p.n, str(p.name)), 'feed': feed, 'pull_pts': r['pts'], 'pull_lines': pull_lines, 'kicks': kicks,
             'rows': rows, 'fixes': fixes, 'gear': self.gear_rows(pl),
             'cmp': self._compare(pl) if getattr(self, 'show_cmp', False) else None, 'cmp_open': bool(getattr(self, 'show_cmp', False)),
         }
