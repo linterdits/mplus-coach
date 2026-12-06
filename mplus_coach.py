@@ -509,7 +509,7 @@ STR = {
     'wcl_region': ('Регіон', 'Region', 'Region', 'Regione', 'Région', '地区', 'Регион'),
     'wcl_save': ('Зберегти ключ', 'Save key', 'Schlüssel speichern', 'Salva chiave', 'Enregistrer la clé', '保存密钥', 'Сохранить ключ'),
     'route_title': ('Карта маршруту', 'Route map', 'Routenkarte', 'Mappa del percorso', 'Carte de l’itinéraire', '路线图', 'Карта маршрута'),
-    'route_forces': ('сили за пул %s%% · усього %s%%', 'forces this pull %s%% · total %s%%', 'Kräfte in diesem Pull %s%% · gesamt %s%%', 'forze in questo pull %s%% · totale %s%%', 'forces sur ce pull %s%% · total %s%%', '本波进度 %s%% · 总计 %s%%', 'силы за пулл %s%% · всего %s%%'),
+    'route_forces': ('моби для ключа: цей пул %s%% · всього %s%% зі 100%%', 'mobs for the key: this pull %s%% · total %s%% of 100%%', 'Gegner für den Schlüssel: dieser Pull %s%% · gesamt %s%% von 100%%', 'mob per la chiave: questo pull %s%% · totale %s%% su 100%%', 'monstres pour la clé : ce pull %s%% · total %s%% sur 100%%', '钥石所需小怪：本波 %s%% · 总计 %s%% / 100%%', 'мобы для ключа: этот пулл %s%% · всего %s%% из 100%%'),
     'read_err': ('Помилка читання: %s', 'Read error: %s', 'Lesefehler: %s', 'Errore di lettura: %s', 'Erreur de lecture : %s', '读取错误：%s', 'Ошибка чтения: %s'),
 }
 # Названия классов и спеков. Для английского, немецкого, итальянского, французского и китайского взяты по памяти
@@ -2075,6 +2075,7 @@ color:var(--btn-text);font:inherit;cursor:pointer;transition:background .15s}
 .panel small{font-size:12px;color:#D6CEE8}
 .row{display:flex;gap:10px;font-size:14px;line-height:1.35}.row span:first-child{flex:1}.row b{font-weight:700;white-space:nowrap}
 .row i{font-style:normal;color:#D6CEE8;min-width:34px}
+.row > i + span{flex:1}
 details summary{cursor:pointer;font-size:14px;line-height:1.35;list-style:none;display:flex;gap:8px}
 details summary::-webkit-details-marker{display:none}
 details summary::before{content:'\25B8';color:#D6CEE8}
