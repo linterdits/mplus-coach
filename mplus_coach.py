@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""M+ Coach v0.25 — живой разбор пуллов по файлу WoWCombatLog.
+"""M+ Coach v0.26 — живой разбор пуллов по файлу WoWCombatLog.
 
 Запуск:  python mplus_coach.py            окно поверх игры, читает свежий лог
          python mplus_coach.py --no-window --port 8765   только локальная страница, без окна
@@ -26,10 +26,15 @@ import sys
 import threading
 import time
 import urllib.parse
+import urllib.request
 import webbrowser
 from collections import Counter, defaultdict, deque
 
 GAP = 5.0          # секунд без урона: пулл закончился
+# Внешние защиты хилов и их кулдауны без сокращающих талантов (WoWAnalyzer). Берём самый длинный кулдаун,
+# чтобы не писать «защита была готова», когда она на самом деле откатывалась.
+EXT_CD = {'33206': 180, '47788': 180, '102342': 90, '6940': 120, '357170': 60, '116849': 120}
+REM_ID, REM_CD, REM_CHARGES = '115151', 9.0, 2   # Renewing Mist у Mistweaver: 9 с перезарядки, 2 заряда
 GRACE = 3.0        # пауза между нажатиями, которая ещё не считается простоем
 CFG = os.path.join(os.path.expanduser('~'), '.mplus_coach.json')
 
@@ -108,7 +113,10 @@ for _kinds in DANGER_SRC.values():
         DANGER[_k].update(str(x) for x in _ids)
 # Данные подземелий из Mythic Dungeon Tools (GPL-2.0) лежат отдельно в data/mdt: мобы, координаты, вклад в процент,
 # прерываемые способности и карты. Программа только читает эти файлы.
-HERE = os.path.dirname(os.path.abspath(__file__))
+VERSION = '0.26'
+REPO = 'linterdits/mplus-coach'   # где лежат релизы на GitHub: по ним программа узнаёт о новой версии
+# В собранном .exe файлы данных распаковываются во временную папку sys._MEIPASS.
+HERE = getattr(sys, '_MEIPASS', None) or os.path.dirname(os.path.abspath(__file__))
 try:
     with open(os.path.join(HERE, 'data', 'mdt', 'season2.json'), encoding='utf-8') as _fh:
         MDT = json.load(_fh)['dungeons']
@@ -223,6 +231,15 @@ STR = {
     'tip_cds': ('На великих пулах і босах натискай кулдауни на початку бою.', 'On big pulls and bosses, use your cooldowns at the start of the fight.', 'Nutze bei großen Pulls und Bossen deine Cooldowns zu Kampfbeginn.', 'Nei pull grandi e sui boss usa i cooldown a inizio combattimento.', 'Sur les gros pulls et les boss, utilise tes temps de recharge en début de combat.', '大波小怪和首领战，开场就交爆发技能。', 'На больших пуллах и боссах нажимай кулдауны в начале боя.'),
     'tip_mit': ('На великих пулах оновлюй активний захист до того, як він спаде.', 'On big pulls, refresh active mitigation before it drops.', 'Erneuere bei großen Pulls die aktive Schadensminderung, bevor sie ausläuft.', 'Nei pull grandi rinnova la mitigazione attiva prima che scada.', "Sur les gros pulls, renouvelle ta mitigation active avant qu'elle ne tombe.", '大波小怪时，在主动减伤消失前续上。', 'На больших пуллах обновляй активную защиту до того, как она спадёт.'),
     'tip_aggro': ('Збирай мобів до початку шкоди групи і повертай тих, хто пішов на союзників.', 'Gather the mobs before the group starts damage and pick up the ones that run to allies.', 'Sammle die Gegner, bevor die Gruppe Schaden macht, und hol dir die zurück, die auf Verbündete gehen.', 'Raduna i nemici prima che il gruppo inizi a fare danno e riprendi quelli che vanno sugli alleati.', 'Rassemble les ennemis avant que le groupe ne commence à frapper et récupère ceux qui partent sur tes alliés.', '在队友输出前聚好怪，并把跑向队友的怪拉回来。', 'Собирай мобов до начала урона группы и возвращай тех, кто ушёл на союзников.'),
+    'overheal': ('Перелікування %d%%', 'Overhealing %d%%', 'Überheilung %d%%', 'Sovracura %d%%', 'Soins en excès %d%%', '过量治疗 %d%%', 'Перелечивание %d%%'),
+    'oom': ('Мана закінчилась у пулі', 'Ran out of mana during the pull', 'Mana im Pull ausgegangen', 'Mana finito durante il pull', 'Plus de mana pendant le pull', '本波中法力耗尽', 'Мана закончилась в пулле'),
+    'ext_ready': ('Помер %s, а %s був готовий', '%s died while %s was ready', '%s starb, obwohl %s bereit war', '%s è morto mentre %s era pronto', '%s est mort alors que %s était prêt', '%s 死亡时 %s 已就绪', 'Умер %s, а %s был готов'),
+    'rem_ok': ('Renewing Mist без простою: %d разів', 'Renewing Mist kept rolling: %d casts', 'Renewing Mist ohne Leerlauf: %d Mal', 'Renewing Mist sempre in uso: %d lanci', 'Renewing Mist sans temps mort : %d fois', '复苏之雾持续使用：%d 次', 'Renewing Mist без простоя: %d раз'),
+    'rem_low': ('Renewing Mist %d разів із ~%d можливих', 'Renewing Mist %d of ~%d possible casts', 'Renewing Mist %d von ~%d möglichen', 'Renewing Mist %d su ~%d possibili', 'Renewing Mist %d sur ~%d possibles', '复苏之雾 %d 次，可用约 %d 次', 'Renewing Mist %d раз из ~%d возможных'),
+    'tip_overheal': ('Менше прехілу на повних гравців: краще бий або накопичуй ману.', 'Less pre-healing on full-health players: deal damage or save mana instead.', 'Weniger Vorheilung auf volle Spieler: lieber Schaden machen oder Mana sparen.', 'Meno cure su giocatori già pieni: meglio fare danno o risparmiare mana.', 'Moins de soins sur des joueurs pleins : frappe ou garde ton mana.', '少给满血队友预读治疗，改为输出或省蓝。', 'Меньше прехила на полных игроков: лучше бей или копи ману.'),
+    'tip_oom': ('Стеж за маною на довгих пулах і бери відновлення мани до того, як вона закінчиться.', 'Watch your mana on long pulls and use mana recovery before you run dry.', 'Achte bei langen Pulls auf dein Mana und nutze Manaregeneration rechtzeitig.', 'Controlla il mana nei pull lunghi e usa il recupero prima di finirlo.', 'Surveille ton mana sur les longs pulls et récupère-le avant d’être à sec.', '长波次注意法力，在耗尽前使用回蓝技能。', 'Следи за маной на длинных пуллах и бери восстановление маны до того, как она кончится.'),
+    'tip_ext_ready': ('Внешню защиту краще віддати раніше: вона рятує, поки гравець ще живий.', 'Use your external earlier: it only saves a player who is still alive.', 'Setze deine externe Verteidigung früher ein: sie rettet nur Lebende.', 'Usa la difesa esterna prima: salva solo chi è ancora vivo.', 'Utilise ta défense externe plus tôt : elle ne sauve que les vivants.', '更早使用外部减伤：只能救还活着的人。', 'Внешнюю защиту лучше отдать раньше: она спасает, пока игрок ещё жив.'),
+    'tip_rem_low': ('Не тримай Renewing Mist на двох зарядах: кидай його щойно він відкатився.', 'Don’t sit on two Renewing Mist charges: cast it as soon as it’s back.', 'Sitz nicht auf zwei Ladungen Renewing Mist: wirk ihn, sobald er bereit ist.', 'Non tenere Renewing Mist a due cariche: lancialo appena è pronto.', 'Ne garde pas deux charges de Renewing Mist : lance-le dès qu’il revient.', '别让复苏之雾攒满两层，好了就放。', 'Не держи Renewing Mist на двух зарядах: кидай его, как только откатился.'),
     'tip_idle': ('Заповнюй паузи між натисканнями, особливо при переходах між цілями.', 'Fill the gaps between casts, especially when switching targets.', 'Fülle die Lücken zwischen deinen Zaubern, besonders beim Zielwechsel.', "Riempi le pause tra un lancio e l'altro, soprattutto quando cambi bersaglio.", 'Comble les pauses entre tes sorts, surtout lors des changements de cible.', '填满技能之间的空档，尤其是转火的时候。', 'Заполняй паузы между нажатиями, особенно при переходах между целями.'),
     'tip_overcap': ('Витрачай ресурс до того, як він упреться в максимум.', 'Spend your resource before it caps.', 'Gib deine Ressource aus, bevor sie voll ist.', 'Spendi la risorsa prima che raggiunga il massimo.', "Dépense ta ressource avant qu'elle n'atteigne le maximum.", '在资源满之前把它用掉。', 'Трать ресурс до того, как он упрётся в максимум.'),
     'tip_ok': ('Зауважень немає, тримай той самий темп.', 'Nothing to fix, keep the same pace.', 'Nichts zu verbessern, halte das Tempo.', 'Niente da correggere, mantieni questo ritmo.', 'Rien à corriger, garde ce rythme.', '没有问题，保持这个节奏。', 'Замечаний нет, держи тот же темп.'),
@@ -255,6 +272,9 @@ STR = {
     'm_lang': ('Мова', 'Language', 'Sprache', 'Lingua', 'Langue', '语言', 'Язык'),
     'm_close': ('Закрити', 'Close', 'Schließen', 'Chiudi', 'Fermer', '关闭', 'Закрыть'),
     'dlg_dir': ('Папка World of Warcraft/_retail_/Logs', 'World of Warcraft/_retail_/Logs folder', 'Ordner World of Warcraft/_retail_/Logs', 'Cartella World of Warcraft/_retail_/Logs', 'Dossier World of Warcraft/_retail_/Logs', 'World of Warcraft/_retail_/Logs 文件夹', 'Папка World of Warcraft/_retail_/Logs'),
+    'bag_other_none': ('Сумки не видно: у гравця немає M+ Coach або ще не було /reload', 'Bags not visible: the player has no M+ Coach or there was no /reload yet', 'Taschen nicht sichtbar: kein M+ Coach beim Spieler oder noch kein /reload', 'Borse non visibili: il giocatore non ha M+ Coach o manca un /reload', 'Sacs invisibles : pas de M+ Coach chez ce joueur ou pas encore de /reload', '看不到背包：该玩家没有 M+ Coach，或尚未 /reload', 'Сумки не видно: у игрока нет M+ Coach или ещё не было /reload'),
+    'upd_new': ('Вийшла версія %s', 'Version %s is out', 'Version %s ist da', 'È uscita la versione %s', 'La version %s est sortie', '新版本 %s 已发布', 'Вышла версия %s'),
+    'upd_get': ('Завантажити', 'Download', 'Herunterladen', 'Scarica', 'Télécharger', '下载', 'Скачать'),
     'up_auto': ('Запускати Warcraft Logs Uploader', 'Start Warcraft Logs Uploader', 'Warcraft Logs Uploader starten', 'Avvia Warcraft Logs Uploader', 'Lancer Warcraft Logs Uploader', '启动 Warcraft Logs Uploader', 'Запускать Warcraft Logs Uploader'),
     'up_pick': ('Вказати Uploader…', 'Choose Uploader…', 'Uploader auswählen…', 'Scegli Uploader…', 'Choisir Uploader…', '选择 Uploader…', 'Указать Uploader…'),
     'up_running': ('Uploader працює', 'Uploader is running', 'Uploader läuft', 'Uploader in esecuzione', 'Uploader lancé', 'Uploader 正在运行', 'Uploader работает'),
@@ -416,6 +436,8 @@ class Stat:
         self.avoid = 0
         self.avoid_names = []
         self.minhp = None
+        self.mana_min = None
+        self.rem = 0
         self.px = self.py = 0.0
         self.pn = 0
 
@@ -530,6 +552,15 @@ class Engine:
                         st.px += x
                         st.py += y
                         st.pn += 1
+                        try:
+                            types, curs, mxs = f[off + 8].split('|'), f[off + 9].split('|'), f[off + 10].split('|')   # тип ресурса, текущий, максимум
+                            if '0' in types:
+                                k = types.index('0')
+                                mp, mm = int(curs[k]), int(mxs[k])
+                                if mm > 0:
+                                    st.mana_min = mp / mm if st.mana_min is None else min(st.mana_min, mp / mm)
+                        except (ValueError, IndexError):
+                            pass
                 elif g.startswith('Pet-') and f[off + 1].startswith('Player-'):
                     self.pet_owner[g] = f[off + 1]
                 return i + 5
@@ -605,6 +636,11 @@ class Engine:
                         self.cur.stats[sg].casts.append(t)
                     if f[9] in KICKS:
                         self.kick[sg] = (f[9], t)
+                    if f[9] in EXT_CD:
+                        self.known.setdefault(sg, {})[f[9]] = t
+                        self.names[f[9]] = f[10]
+                    if f[9] == REM_ID and self.cur is not None:
+                        self.cur.stats[sg].rem += 1
                     if f[9] in RACIALS or f[9] in ABIL.get(self.players[sg].spec_id, ()):
                         self.known.setdefault(sg, {})[f[9]] = t
                         self.names[f[9]] = f[10]
@@ -888,6 +924,60 @@ class Engine:
                 out.append(L('racial', nm) if sid in RACIALS else nm)
         return sorted(set(out), key=str)
 
+    def _heal_rules(self, pl, st, p, lines, lo, hi, end):
+        """Правила для хила: простои, перелечивание, мана, внешние защиты при смертях, Renewing Mist у Mistweaver."""
+        dur = p.dur
+        if st.casts and end - p.t0 >= 10:
+            hi += 2
+            lo += 4
+            idle, prev = 0.0, p.t0
+            for c in sorted(st.casts):
+                if c > end:
+                    break
+                idle += max(0.0, c - prev - GRACE)
+                prev = c
+            idle += max(0.0, end - prev - GRACE)
+            share = idle / (end - p.t0)
+            if share < 0.08:
+                lines.append((2, L('active'), 'active'))
+            elif share >= 0.18:
+                lines.append((-2 if share < 0.32 else -4, L('idle', round(idle), round(share * 100)), 'idle'))
+        total = st.heal + st.over
+        if dur >= 20 and total > 0:
+            lo += 2
+            share = st.over / total
+            if share >= 0.6:
+                lines.append((-1 if share < 0.7 else -2, L('overheal', round(share * 100)), 'overheal'))
+        if st.mana_min is not None:
+            lo += 2
+            if st.mana_min < 0.05:
+                lines.append((-2, L('oom'), 'oom'))
+        # кто-то из группы умер, а внешняя защита хила была готова
+        known = self.known.get(pl.guid, {})
+        for g in self.active:
+            if g == pl.guid:
+                continue
+            for d in p.stats[g].deaths if g in p.stats else ():
+                ready = [self.names.get(sid, sid) for sid, last in known.items() if sid in EXT_CD and last + EXT_CD[sid] <= d]
+                if ready:
+                    lo += 3
+                    nm = self.players[g].short if g in self.players else '?'
+                    lines.append((-3, L('ext_ready', nm, ready[:2]), 'ext_ready'))
+                    break
+            else:
+                continue
+            break
+        if pl.spec_id == 270 and dur >= 30:
+            hi += 1
+            lo += 2
+            expect = REM_CHARGES + (end - p.t0) / REM_CD
+            ratio = st.rem / expect
+            if ratio >= 0.85:
+                lines.append((1, L('rem_ok', st.rem), 'rem_ok'))
+            elif ratio < 0.6:
+                lines.append((-2, L('rem_low', st.rem, round(expect)), 'rem_low'))
+        return lo, hi
+
     def _score(self, pl, st, p, is_tank, offtank):
         dur, lines, lo, hi = p.dur, [], 0, 0
         role = T if is_tank else (pl.role or D)
@@ -939,6 +1029,8 @@ class Engine:
                 lines.append((3, L('active'), 'active'))
             elif share >= 0.12:
                 lines.append((-3 if share < 0.25 else -6, L('idle', round(idle), round(share * 100)), 'idle'))
+        if role == H:
+            lo, hi = self._heal_rules(pl, st, p, lines, lo, hi, end)
         if st.dispels:
             pts = min(st.dispels, 4)
             hi += pts
@@ -1056,10 +1148,10 @@ class Tail:
 # ---------- встроенный игровой аддон-компаньон ----------
 # Программа сама кладёт его в Interface/AddOns. Он включает запись лога в подземельях и сохраняет
 # надетые вещи и вещи из сумок в SavedVariables (файл обновляется при /reload и выходе из игры).
-ADDON_VER = '1'
+ADDON_VER = '2'
 ADDON_TOC = '''## Interface: 120000, 120001, 120005, 120007, 120100, 120105
 ## Title: M+ Coach
-## Notes: Combat logging in dungeons and gear export for the M+ Coach desktop app
+## Notes: Combat logging in dungeons, gear export and trinket sharing for the M+ Coach desktop app
 ## Version: %s
 ## SavedVariables: MPlusCoachDB
 MPlusCoach.lua
@@ -1089,6 +1181,52 @@ local function scan()
   MPlusCoachDB[name .. "-" .. realm] = { time = time(), items = items }
 end
 
+-- Обмен аксессуарами с группой: если у других игроков тоже стоит M+ Coach, аддоны вне боя
+-- передают друг другу надетые аксессуары и аксессуары в сумках. Программа видит их после /reload.
+local PREFIX = "MPCoach"
+C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+local lastSend = 0
+
+local function trinkets()
+  local out = {}
+  local function add(link, where)
+    if not link or #out >= 12 then return end
+    local id, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
+    if id and equipLoc == "INVTYPE_TRINKET" then
+      out[#out + 1] = where .. "," .. id .. "," .. (C_Item.GetDetailedItemLevelInfo(link) or 0)
+    end
+  end
+  add(GetInventoryItemLink("player", 13), "E")
+  add(GetInventoryItemLink("player", 14), "E")
+  for bag = 0, 5 do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) do
+      add(C_Container.GetContainerItemLink(bag, slot), "B")
+    end
+  end
+  return table.concat(out, ";")
+end
+
+local function share(force)
+  if InCombatLockdown() or not IsInGroup() then return end
+  if not force and GetTime() - lastSend < 30 then return end
+  lastSend = GetTime()
+  local chan = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT" or "PARTY"
+  pcall(C_ChatInfo.SendAddonMessage, PREFIX, "T1:" .. trinkets(), chan)
+end
+
+local function receive(msg, sender)
+  if not sender or msg:sub(1, 3) ~= "T1:" then return end
+  local me = UnitName("player")
+  if sender == me or sender:match("^" .. me .. "%-") then return end
+  if not sender:find("-", 1, true) then sender = sender .. "-" .. (GetNormalizedRealmName() or "") end
+  local items = {}
+  for where, id, ilvl in msg:sub(4):gmatch("([EB]),(%d+),(%d+)") do
+    local iname = C_Item.GetItemInfo(tonumber(id)) or ""
+    items[#items + 1] = table.concat({ where, "INVTYPE_TRINKET", id, ilvl, (iname:gsub("[|\"\\]", "")) }, "|")
+  end
+  MPlusCoachDB[sender] = { time = time(), items = items, party = true }
+end
+
 local function logging()
   local _, kind = IsInInstance()
   if kind == "party" and not LoggingCombat() then
@@ -1097,12 +1235,20 @@ local function logging()
   end
 end
 
-for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_LOGOUT", "ZONE_CHANGED_NEW_AREA" }) do
+for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_LOGOUT", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE", "CHAT_MSG_ADDON" }) do
   f:RegisterEvent(ev)
 end
-f:SetScript("OnEvent", function(_, ev)
+f:SetScript("OnEvent", function(_, ev, ...)
+  if ev == "CHAT_MSG_ADDON" then
+    local prefix, msg, _, sender = ...
+    if prefix == PREFIX then receive(msg, sender) end
+    return
+  end
   if ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then logging() end
-  if not InCombatLockdown() then scan() end
+  if not InCombatLockdown() then
+    scan()
+    share(ev == "GROUP_ROSTER_UPDATE" or ev == "PLAYER_ENTERING_WORLD")
+  end
 end)
 '''
 BAG_ITEM = re.compile(r'"([EB])\|(INVTYPE_\w+)\|(\d+)\|(\d+)\|([^"]*)"')
@@ -1110,6 +1256,25 @@ BAG_CHAR = re.compile(r'\["([^"\]]+)"\]\s*=\s*\{')
 
 
 UPLOADER_EXE = 'Warcraft Logs Uploader.exe'
+
+
+def ver_tuple(v):
+    return tuple(int(x) for x in re.findall(r'\d+', v or '')[:3]) or (0,)
+
+
+def check_update():
+    """Спрашивает GitHub, есть ли релиз новее текущей версии. Возвращает {'ver', 'url'} или None."""
+    try:
+        req = urllib.request.Request('https://api.github.com/repos/%s/releases/latest' % REPO,
+                                     headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'MPlusCoach/' + VERSION})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.loads(r.read().decode('utf-8'))
+        tag = data.get('tag_name') or ''
+        if ver_tuple(tag) > ver_tuple(VERSION):
+            return {'ver': tag.lstrip('v'), 'url': data.get('html_url') or 'https://github.com/%s/releases' % REPO}
+    except Exception:
+        pass
+    return None
 
 
 def find_uploader(cfg):
@@ -1530,6 +1695,7 @@ function render(s) {
     + '<button data-a="do=up_auto">' + (s.up.auto ? '• ' : '   ') + esc(s.t.up_auto) + '</button>'
     + '<button data-a="do=uploader">' + esc(s.t.up_pick) + '</button>'
     + (s.up.status ? '<small style="padding:2px 10px;opacity:.75">' + esc(s.up.status) + '</small>' : '') + '</div>';
+  if (s.update) h += '<div class="panel" style="flex-direction:row;align-items:center;justify-content:space-between;padding:8px 12px"><small>' + esc(s.update.text) + '</small><button class="glass btn" data-a="do=update">' + esc(s.t.upd_get) + '</button></div>';
   if (s.combat) {
     h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small></div>';
   } else if (!s.pull) {
@@ -1609,7 +1775,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'up_auto', 'up_pick')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -1861,6 +2027,8 @@ class Controller:
                 save_cfg(self.cfg)
             elif do in ('dir', 'file', 'uploader'):
                 self.dialog = do
+            elif do == 'update' and getattr(self, 'update', None):
+                webbrowser.open(self.update['url'])
             elif do == 'up_auto':
                 self.cfg['wcl_autostart'] = not self.cfg.get('wcl_autostart', True)
                 save_cfg(self.cfg)
@@ -1911,6 +2079,8 @@ class Controller:
                 rows.append(('muted', tr('bag_trinkets', ' · '.join('%s (%d)' % (x[4] or '#%d' % x[2], x[3]) for x in rest))))
         elif pl.guid == self.engine.me and mine is None:
             rows.append(('muted', tr('bag_none')))
+        elif mine is None:
+            rows.append(('muted', tr('bag_other_none')))
         if not rows:
             rows.append(('muted', tr('gear_none')))
         return rows
@@ -1958,7 +2128,8 @@ class Controller:
             self.last_seen = time.time()
             e = self.engine
             st, fighting = self.status()
-            out = {'up': {'auto': self.cfg.get('wcl_autostart', True), 'status': tr(getattr(self, 'up_status', 'up_off')) if getattr(self, 'up_status', None) else ''},
+            out = {'update': ({'text': tr('upd_new', self.update['ver'])} if getattr(self, 'update', None) else None),
+                   'up': {'auto': self.cfg.get('wcl_autostart', True), 'status': tr(getattr(self, 'up_status', 'up_off')) if getattr(self, 'up_status', None) else ''},
                    'wcl_cfg': {'id': self.cfg.get('wcl_id', ''), 'has_secret': bool(self.cfg.get('wcl_secret')), 'region': self.cfg.get('wcl_region', 'eu')},
                    'theme': dict(THEME, **self.cfg.get('theme', {})), 'fonts': FONTS, 'lang': LANG, 'langs': list(zip(LANGS, LANG_NAMES)), 't': {k: tr(k) for k in STATIC_KEYS},
                    'status': st, 'fighting': fighting, 'show_feed': self.show_feed, 'pull': None, 'roster': []}
@@ -2091,6 +2262,10 @@ def run(open_ui=True, port=0):
         open_window(url)
     if os.name == 'nt':
         ctl.up_status = start_uploader(ctl.cfg)
+
+    def upd():
+        ctl.update = check_update()
+    threading.Thread(target=upd, daemon=True).start()
     try:
         import tkinter as tk
         from tkinter import filedialog

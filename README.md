@@ -1,180 +1,227 @@
 # M+ Coach
 
-M+ Coach разбирает ключи Mythic+ в World of Warcraft по файлу журнала боя. После каждого пулла программа показывает разбор по всей группе: баллы за действия и ошибки, причины смертей, кто что нажимал, экипировку и живой лог ключа.
+**English** · [Русский](README.ru.md)
 
-Проект бесплатный, код открыт, пожертвования не принимаются.
+M+ Coach reviews your Mythic+ keys in World of Warcraft from the combat log while the key is still running. After every pull it shows a breakdown for the whole group: points for good plays and mistakes, why people died, who pressed what, gear checks and a live key parse.
 
-## Установка
+The project is free and open source. Donations are not accepted.
 
-1. Установите Python 3.9 или новее с [python.org](https://www.python.org/downloads/). В первом окне установщика отметьте «Add Python to PATH».
-2. Скачайте этот репозиторий: зелёная кнопка **Code** → **Download ZIP**, затем распакуйте архив в любую папку.
-3. В игре откройте **Настройки → Сеть** и включите **«Расширенный журнал боя»**. Без него программа не увидит здоровье, координаты и экипировку.
+<p>
+<img src="docs/screenshot-pull.png" width="260" alt="Pull breakdown">
+<img src="docs/screenshot-death.png" width="260" alt="Death breakdown">
+<img src="docs/screenshot-map.png" width="260" alt="Route map">
+</p>
 
-## Первый запуск
+The screenshots use a test log with made-up players.
 
-1. Запустите `mplus_coach.py` двойным щелчком. Откроется окно M+ Coach без вкладок, закреплённое поверх остальных окон. Если Microsoft Edge не найден, страница откроется в обычном браузере.
-2. Программа сама ищет папку `World of Warcraft\_retail_\Logs`. Если в окне написано «Лог не найден», откройте меню `⋯` → «Папка логов» и укажите эту папку.
-3. При первом запуске программа кладёт аддон M+ Coach в папку `Interface\AddOns` игры. Зайдите в игру, на экране выбора персонажа нажмите «Модификации» и включите **M+ Coach**.
-4. Переведите игру в режим **«Оконный (без рамки)»**, чтобы окно программы было видно поверх неё.
+## Installation
 
-## Как пользоваться во время ключа
+The easiest way is the ready-made program:
 
-1. Запустите программу до начала ключа.
-2. Зайдите в подземелье. Аддон сам включит запись журнала боя, вручную набирать `/combatlog` не нужно.
-3. Играйте как обычно. Пока идёт бой, окно показывает только «Идёт бой» и таймер.
-4. Как только пулл закончился, в окне появляется его разбор, а живой лог ключа обновляется.
+1. Open the [Releases](https://github.com/linterdits/mplus-coach/releases/latest) page and download `MPlusCoach-windows.zip`.
+2. Unzip it into any folder and run `MPlusCoach.exe`.
+3. Windows may show "Windows protected your PC" because the program has no paid code signature. Click "More info" → "Run anyway". The source code is open and you can review it right here.
 
-Если перезапустить программу посреди ключа, она восстановит все пуллы с начала текущего ключа.
+To run from source instead:
 
-## Что показывает окно
+1. Install Python 3.9 or newer from [python.org](https://www.python.org/downloads/). On the first installer screen, tick "Add Python to PATH".
+2. Download this repository: green **Code** button → **Download ZIP**, then unzip it into any folder.
+3. Double-click `mplus_coach.py` to start it.
 
-Сверху вниз:
+Either way, open **Options → Network** in the game and turn on **Advanced Combat Logging**. Without it the program can't see health, positions or gear.
 
-- **Строка статуса**: подземелье, уровень ключа, время, и идёт ли бой.
-- **Плашки группы**: значок класса и баллы каждого игрока за пулл. Нажмите на плашку, чтобы смотреть разбор этого игрока.
-- **Заголовок пулла**: номер, время, название пулла (имя босса или самый частый моб) и баллы за пулл.
-- **Три показателя**: урон или лечение в секунду (у танка аптайм активной защиты), прерывания из общего числа прерываемых кастов, минимальное здоровье за пулл.
-- **Смерти и вайпы**: по каждой смерти время, игрок и вероятная причина. Нажмите на смерть, чтобы раскрыть подробности:
-  - зона ответственности: чьи действия могли её предотвратить;
-  - последние удары за 6 секунд: кто бил, чем и на сколько;
-  - что нажимала группа за 15 секунд до смерти: защита, контроль и прерывания каждого игрока.
-- **Потеряно и заработано**: строки с баллами за пулл.
-- **Совет на следующий пулл**: по самой дорогой ошибке.
-- **Живой лог ключа**: оценка из 100 по всем пуллам ключа.
-- **Карта маршрута**: карта подземелья с номерами пуллов на тех местах, где группа дралась. Нажмите на номер, чтобы открыть разбор этого пулла. Открытый пулл подсвечен.
-- **Лог Warcraft Logs**: перцентиль каждого игрока, во время ключа со знаком `≈` как прогноз, после ключа настоящий из отчёта.
-- **Подробная лента пулла**: все события игрока с таймкодами и блок экипировки (зачарования, камни, аксессуары, аксессуары выше уровнем в сумках).
+## First launch
 
-Кнопки `‹` и `›` листают пуллы. Когда начинается новый пулл, окно само переходит к последнему.
+1. Run `MPlusCoach.exe` or `mplus_coach.py`. A small M+ Coach window opens, pinned on top of other windows. If Microsoft Edge isn't found, the page opens in your regular browser.
+2. The program looks for the `World of Warcraft\_retail_\Logs` folder by itself. If the window says "Log not found", open the `⋯` menu → "Logs folder" and pick that folder.
+3. On first launch the program puts the M+ Coach addon into the game's `Interface\AddOns` folder. Log in, click "AddOns" on the character select screen and make sure **M+ Coach** is enabled.
+4. Switch the game to **Windowed (Fullscreen)** mode so the program window stays visible on top.
 
-## Как считаются баллы
+## Using it during a key
 
-| Событие | Баллы |
+1. Start the program before the key.
+2. Enter the dungeon. The addon turns on combat logging by itself, so you don't need to type `/combatlog`.
+3. Play as usual. While you're in combat the window only shows "In combat" and a timer.
+4. When a pull ends, its breakdown appears and the live key parse updates.
+
+If you restart the program in the middle of a key, it rebuilds every pull since the key started.
+
+## What the window shows
+
+From top to bottom:
+
+- **Status line**: dungeon, key level, time, and whether you're in combat.
+- **Group tiles**: class icon and pull points for each player. Click a tile to see that player's breakdown.
+- **Pull header**: number, duration, pull name (boss name or the most common mob) and points for the pull.
+- **Three numbers**: damage or healing per second (active mitigation uptime for tanks), interrupts out of all interruptible casts, lowest health in the pull.
+- **Deaths and wipes**: time, player and likely cause of each death. Click a death to expand it:
+  - who could have prevented it;
+  - the last hits in the 6 seconds before: who hit, with what, and for how much;
+  - what the group pressed in the 15 seconds before the death: defensives, crowd control and interrupts for each player.
+- **Points lost and earned**: the scoring lines for the pull.
+- **Tip for the next pull**: based on the most expensive mistake.
+- **Live key parse**: a score out of 100 across all pulls of the key.
+- **Route map**: the dungeon map with pull numbers where the group fought. Click a number to open that pull. The open pull is highlighted.
+- **Warcraft Logs parse**: each player's percentile. During the key it's a forecast marked with `≈`; after the key it's the real value from the report.
+- **Detailed pull feed**: every event for the player with timestamps, plus a gear block (enchants, gems, trinkets, higher-level trinkets in bags).
+
+Trinkets in bags are visible for every group member who also runs M+ Coach. Out of combat, the addons share equipped and bag trinkets with each other. The game writes this data to disk on `/reload` or logout, so other players' bags show up in the program after your first `/reload`. For players without M+ Coach, only equipped gear from the combat log is visible.
+
+The `‹` and `›` buttons flip through pulls. When a new pull starts, the window jumps to it.
+
+## Scoring
+
+| Event | Points |
 |---|---|
-| Прерванный каст | +2 (до +8 за пулл) |
-| Каст прошёл, а прерывание было готово | −2 (до −6 за пулл) |
-| Попадание в способность, от которой уклоняются | −2 (до −6 за пулл) |
-| Смерть | −10, при готовой защите −12 |
-| Готовые кулдауны не нажаты за длинный пулл | −1 за каждый, до −3 |
-| Активная защита танка | от +4 до −5 по аптайму |
-| Простой без нажатий | +3 без простоев, −3 или −6 при длинных паузах |
-| Рассеивание | +1 за каждое, до +4 |
-| Перелив ресурса | −1 или −2 |
+| Interrupted cast | +2 (up to +8 per pull) |
+| A cast went through while your interrupt was ready | −2 (up to −6 per pull) |
+| Hit by an avoidable ability | −2 (up to −6 per pull) |
+| Death | −10, or −12 with a defensive ready |
+| Ready cooldowns not used in a long pull | −1 each, up to −3 |
+| Tank active mitigation | from +4 to −5 by uptime |
+| Downtime with no casts | +3 with no downtime, −3 or −6 for long gaps |
+| Dispel | +1 each, up to +4 |
+| Resource overcap | −1 or −2 |
 
-Живой лог ключа — это сумма баллов, переведённая в шкалу от 0 до 100. Он считается программой и не совпадает с перцентилем Warcraft Logs.
+Healers get their own rules in place of the regular downtime check:
 
-## Связь с Warcraft Logs
+| Event | Points |
+|---|---|
+| Downtime with no casts | +2 with no downtime, −2 or −4 for long gaps |
+| Overhealing 60% or more | −1, from 70% −2 |
+| Mana dropped below 5% | −2 |
+| A group member died while the healer's external was ready (Life Cocoon, Pain Suppression, Guardian Spirit, Ironbark, Blessing of Sacrifice, Time Dilation) | −3 |
+| Mistweaver: Renewing Mist cast almost every time it came back | +1, under 60% of possible casts −2 |
 
-Программа показывает настоящий лог Warcraft Logs для каждого игрока группы и ссылки на отчёт в Warcraft Logs и WoWAnalyzer.
+The live key parse is the sum of points converted to a 0–100 scale. The program calculates it itself, and it's separate from the Warcraft Logs percentile.
 
-Как настроить, один раз:
+## Warcraft Logs
 
-1. Зайдите на warcraftlogs.com, откройте страницу API-клиентов и нажмите «Create Client». Название любое, адрес перенаправления можно указать `http://localhost`.
-2. Скопируйте Client ID и Client Secret.
-3. В программе откройте меню `⋯`, вставьте оба значения, выберите регион и нажмите «Сохранить ключ».
+The program shows the real Warcraft Logs parse for every group member and links to the report on Warcraft Logs and WoWAnalyzer.
 
-Как это работает:
+One-time setup:
 
-- Загружайте ключи на Warcraft Logs их программой загрузки, лучше с живой загрузкой. Отчёт должен быть публичным или скрытым по ссылке, закрытые отчёты API не отдаёт.
-- Когда ключ закончился, программа раз в минуту, до 20 минут, ищет свежий отчёт вашего персонажа и забирает перцентили всей группы. Цвет числа такой же, как на сайте.
-- Во время ключа программа показывает прогноз лога Warcraft Logs со знаком `≈`. В начале ключа она запрашивает у Warcraft Logs рейтинги этого подземелья для каждого спека группы на этом уровне ключа и узнаёт, сколько урона или лечения в секунду нужно для 99, 95, 90, 75, 50, 25 и 10 перцентиля. Дальше текущий урон или лечение игрока сравнивается с этими порогами. Пороги кэшируются на сутки.
-- Если Warcraft Logs не ответил, прогноз строится по вашим прошлым ключам: после каждого ключа программа запоминает, какой урон или лечение дал какой перцентиль. Такой прогноз появляется с третьего ключа, и под числом написано, откуда он взят.
+1. Go to warcraftlogs.com, open the API clients page and click "Create Client". Any name works; use `http://localhost` as the redirect URL.
+2. Copy the Client ID and Client Secret.
+3. In the program, open the `⋯` menu, paste both values, pick your region and click "Save key".
 
-Загружает логи официальная программа Warcraft Logs Uploader. Аддон M+ Coach уже включает запись журнала боя в подземельях, а Uploader читает тот же файл `WoWCombatLog.txt`. Достаточно, чтобы журнал загружал один человек из группы.
+How it works:
 
-M+ Coach сам запускает Uploader вместе с собой, если тот установлен и ещё не открыт. Что нужно сделать один раз:
+- Upload your keys to Warcraft Logs with their uploader, ideally with live logging. Reports must be public or unlisted; the API doesn't return private reports.
+- After the key ends, the program looks for your character's latest report once a minute for up to 20 minutes and pulls the percentiles for the whole group. The number uses the same colour as on the site.
+- During the key the program shows a Warcraft Logs forecast marked with `≈`. At the start of the key it asks Warcraft Logs for the rankings of this dungeon, at this key level, for every spec in the group, and learns how much damage or healing per second the 99th, 95th, 90th, 75th, 50th, 25th and 10th percentiles need. Each player's current damage or healing is then compared with those thresholds. Thresholds are cached for a day.
+- If Warcraft Logs doesn't respond, the forecast is based on your previous keys: after every key the program remembers which damage or healing gave which percentile. This forecast appears from the third key, and the line under the number says where it comes from.
 
-1. Скачайте и установите Warcraft Logs Uploader с сайта warcraftlogs.com.
-2. Откройте его, войдите в аккаунт Warcraft Logs и включите живую загрузку (Live Logging) для папки `Logs`. Видимость отчёта поставьте публичную или по ссылке.
+Logs are uploaded by the official Warcraft Logs Uploader. The M+ Coach addon already turns on combat logging in dungeons, and the Uploader reads the same `WoWCombatLog.txt` file. One person in the group uploading is enough.
 
-Дальше Uploader будет открываться вместе с M+ Coach. Если он установлен в нестандартную папку, укажите файл `Warcraft Logs Uploader.exe` через меню `⋯` → «Указать Uploader». Там же автозапуск можно выключить. M+ Coach только запускает Uploader и ничего не загружает сам.
+M+ Coach starts the Uploader along with itself if it's installed and not already open. One-time setup:
 
-Без ключа API программа работает, но лога Warcraft Logs не будет.
+1. Download and install Warcraft Logs Uploader from warcraftlogs.com.
+2. Open it, sign in to your Warcraft Logs account and turn on Live Logging for your `Logs` folder. Set report visibility to public or unlisted.
 
-Ключ API хранится в файле настроек на вашем компьютере в открытом виде. Не публикуйте этот файл.
+From then on the Uploader opens together with M+ Coach. If it's installed in a non-standard folder, point to `Warcraft Logs Uploader.exe` via the `⋯` menu → "Choose Uploader". The same menu lets you turn the autostart off. M+ Coach only starts the Uploader and doesn't upload anything itself.
 
-## Меню `⋯`
+Without an API key the program still works, but there's no Warcraft Logs parse.
 
-- **Папка логов**: выбрать папку `Logs`, если программа не нашла её сама.
-- **Разобрать файл целиком**: открыть старый журнал боя и посмотреть разбор прошлых ключей.
-- **Язык**: українська, English, Deutsch, Italiano, Français, 简体中文, русский.
-- **Цвет фона, цвет кнопок, шрифт**: оформление окна. **Сбросить оформление** возвращает вид по умолчанию.
-- **Warcraft Logs: Client ID, Client Secret, регион**: ключ API для связи с Warcraft Logs.
-- **Запускать Warcraft Logs Uploader, Указать Uploader**: автозапуск программы загрузки логов и путь к ней.
+The API key is stored in plain text in the settings file on your computer. Don't share that file.
 
-Все настройки сохраняются в файле `.mplus_coach.json` в папке пользователя.
+## Updates
 
-## Карта маршрута
+On start the program checks GitHub for a newer version. If there is one, a "Version … is out" line with a "Download" button appears at the top of the window. The program doesn't download or install anything by itself: download the new archive and unzip it over the old folder. Settings and the API key are stored separately and are kept.
 
-Карты подземелий, положение мобов и их вклад в проценты взяты из аддона [Mythic Dungeon Tools](https://github.com/Nnoggie/MythicDungeonTools). Устанавливать сам MDT не нужно, данные уже лежат в папке `data/mdt`.
+## The `⋯` menu
 
-Программа узнаёт мобов по ID из журнала боя и ставит каждый пулл на карту в то место, где стоит ближайшая подходящая группа мобов. Под картой видно, сколько процентов дал каждый пулл. Способности, которые MDT помечает как прерываемые, тоже считаются в прерываниях.
+- **Logs folder**: pick the `Logs` folder if the program didn't find it.
+- **Analyse a whole file**: open an old combat log and review past keys.
+- **Language**: українська, English, Deutsch, Italiano, Français, 简体中文, русский.
+- **Background colour, button colour, font**: window appearance. **Reset appearance** restores the defaults.
+- **Warcraft Logs: Client ID, Client Secret, region**: the API key for Warcraft Logs.
+- **Start Warcraft Logs Uploader, Choose Uploader**: Uploader autostart and its path.
 
-Чтобы обновить данные после патча, скачайте свежий MDT и запустите:
+All settings are saved in `.mplus_coach.json` in your user folder.
+
+## Route map
+
+Dungeon maps, mob positions and enemy forces come from the [Mythic Dungeon Tools](https://github.com/Nnoggie/MythicDungeonTools) addon. You don't need MDT installed: the data is already in the `data/mdt` folder.
+
+The program recognises mobs by their ID in the combat log and places each pull on the map at the nearest matching group of mobs. Under the map you can see how much enemy forces each pull gave. Abilities that MDT marks as interruptible also count towards interrupts.
+
+To refresh the data after a patch, download the latest MDT and run:
 
 ```
-python tools/build_mdt.py путь/к/MythicDungeonTools .
+python tools/build_mdt.py path/to/MythicDungeonTools .
 ```
 
-## Опасные способности подземелий
+## Dangerous dungeon abilities
 
-Для всех восьми подземелий Midnight Season 2 в программу внесены способности из обзоров Wowhead: что нужно сбивать, что снимать рассеиванием, что развеивать, от чего уклоняться и что останавливать контролем. Это 125 способностей в Altar of Fangs, Den of Nalorakk, Murder Row, The Blinding Vale, Voidscar Arena, Ruby Life Pools, Temple of Sethraliss и Kings' Rest.
+For all eight Midnight Season 2 dungeons the program includes abilities from the Wowhead dungeon guides: what to interrupt, dispel, purge, dodge and stop with crowd control. That's 125 abilities across Altar of Fangs, Den of Nalorakk, Murder Row, The Blinding Vale, Voidscar Arena, Ruby Life Pools, Temple of Sethraliss and Kings' Rest.
 
-Программа использует их так:
+The program uses them like this:
 
-- касты из списка прерываний считаются с первого пулла;
-- попадание в способность, от которой уклоняются, отнимает баллы и попадает в ленту;
-- если на погибшем игроке висел дебафф из списка рассеиваний, это становится причиной смерти;
-- если прошла способность, которую останавливают контролем, это видно в ленте у всей группы.
+- casts from the interrupt list count from the very first pull;
+- getting hit by an avoidable ability costs points and shows up in the feed;
+- if a dying player had a debuff from the dispel list, that becomes the cause of death;
+- if an ability that should be stopped with crowd control goes off, the whole group sees it in their feed.
 
-Одна и та же способность часто записывается в журнал под несколькими ID: отдельно каст, урон, периодический урон, дебафф и версия для Mythic+. Поэтому программа учится сама: если враг кастует способность из базы, а урон или дебафф с тем же названием приходит под другим ID, этот ID запоминается как синоним. Названия сравниваются внутри одного журнала, так что язык клиента не важен.
+The same ability is often logged under several IDs: the cast, the damage, periodic damage, the debuff and the Mythic+ version. So the program learns on its own: if an enemy casts an ability from the list and damage or a debuff with the same name arrives under another ID, that ID is saved as an alias. Names are compared within one log, so the game client language doesn't matter.
 
-Сильные удары по игрокам, которых нет в базе, программа тоже запоминает. Посмотреть выученные синонимы и такие удары можно командой:
+The program also remembers heavy hits on players that aren't in the list. To see learned aliases and those hits, run:
 
 ```
 python mplus_coach.py --report
 ```
 
-По этому отчёту база дополняется. Списки нужно обновлять при смене сезона и после крупных правок подземелий.
+The list is extended based on this report. It needs updating every season and after major dungeon changes.
 
-## Безопасный режим
+## Safe mode
 
-Эти правила встроены в код, настройкой их не отключить:
+These rules are built into the code and can't be turned off in the settings:
 
-- во время боя окно показывает только статус и таймер, разбор и живой лог обновляются после пулла;
-- программа не читает память клиента игры, не меняет файлы игры и ничего не нажимает за игрока;
-- никаких звуков и подсказок во время боя;
-- аддон читает сумки только вне боя.
+- during combat the window only shows the status and a timer; the breakdown and live parse update after the pull;
+- the program doesn't read game client memory, doesn't modify game files and doesn't press anything for you;
+- no sounds or prompts during combat;
+- the addon reads bags only out of combat.
 
-Полностью исключить риск со стороны Blizzard нельзя: правила игры могут поменяться в любом патче. Используйте программу на свой риск.
+The risk from Blizzard can't be ruled out completely: the game's rules can change with any patch. Use the program at your own risk.
 
-## Если что-то не работает
+## Troubleshooting
 
-- **«Лог не найден»**: укажите папку `Logs` через меню `⋯` и проверьте, что в игре включён расширенный журнал боя.
-- **Разбор появляется с задержкой**: игра записывает журнал на диск порциями, обычно это несколько секунд.
-- **Нет вещей из сумок**: включите аддон M+ Coach и сделайте `/reload`. Игра сохраняет данные аддона только при `/reload` или выходе.
-- **Аддон помечен как устаревший**: после крупного патча включите «Загружать устаревшие модификации» или обновите программу.
-- **Не видны значки классов**: значки загружаются из интернета. Без доступа к Wowhead и серверам Blizzard вместо них будут буквенные плашки.
+- **"Log not found"**: pick the `Logs` folder in the `⋯` menu and check that Advanced Combat Logging is on in the game.
+- **The breakdown appears with a delay**: the game writes the log to disk in chunks, usually within a few seconds.
+- **No items from bags**: enable the M+ Coach addon and type `/reload`. The game saves addon data only on `/reload` or logout.
+- **The addon is marked out of date**: after a major patch, enable "Load out of date AddOns" or update the program.
+- **No class icons**: icons load from the internet. Without access to Wowhead and Blizzard servers you'll see letter tiles instead.
 
-## Проверка без игры
+## Checking without the game
 
 ```
-python mplus_coach.py --check путь/к/WoWCombatLog.txt
+python mplus_coach.py --check path/to/WoWCombatLog.txt
 ```
 
-Команда разберёт файл и напечатает итог по пуллам в консоль.
+This parses the file and prints a per-pull summary to the console.
 
-## Источники данных
+## Releasing a new version
 
-- ID способностей, базовые кулдауны и список слотов для зачарований взяты из открытого кода [WoWAnalyzer](https://github.com/WoWAnalyzer/WoWAnalyzer) (AGPL-3.0).
-- Опасные способности подземелий собраны по обзорам подземелий [Wowhead](https://www.wowhead.com/guide/midnight/mythic-plus-season-overview) для Midnight Season 2.
-- Карты подземелий и данные о мобах взяты из [Mythic Dungeon Tools](https://github.com/Nnoggie/MythicDungeonTools) (автор Nnoggie, GPL-2.0). Они лежат отдельно в папке `data/mdt` вместе с лицензией MDT.
-- Пороги перцентилей и логи берутся из API [Warcraft Logs](https://www.warcraftlogs.com) в момент работы программы и не хранятся в проекте.
-- Значки классов загружаются с Wowhead и серверов Blizzard в момент показа и не хранятся в проекте.
-- World of Warcraft и связанные с ней названия принадлежат Blizzard Entertainment. Проект не связан с Blizzard.
+For the project maintainer. Change `VERSION` at the top of `mplus_coach.py`, commit, and push a tag:
 
-## Лицензия
+```
+git tag v0.27
+git push origin v0.27
+```
 
-GNU Affero General Public License v3.0, полный текст в файле `LICENSE`.
+GitHub builds `MPlusCoach.exe` and publishes `MPlusCoach-windows.zip` on the Releases page. After that every player sees the new-version line.
 
-Данные в папке `data/mdt` распространяются под GPL-2.0, текст в `data/mdt/LICENSE`.
+## Data sources
+
+- Spell IDs, base cooldowns and the list of enchantable slots come from the open source [WoWAnalyzer](https://github.com/WoWAnalyzer/WoWAnalyzer) code (AGPL-3.0).
+- Dangerous dungeon abilities were collected from the [Wowhead](https://www.wowhead.com/guide/midnight/mythic-plus-season-overview) dungeon guides for Midnight Season 2.
+- Dungeon maps and mob data come from [Mythic Dungeon Tools](https://github.com/Nnoggie/MythicDungeonTools) by Nnoggie (GPL-2.0). They're kept separately in `data/mdt` together with the MDT license.
+- Percentile thresholds and parses are fetched from the [Warcraft Logs](https://www.warcraftlogs.com) API while the program runs and aren't stored in the project.
+- Class icons load from Wowhead and Blizzard servers when shown and aren't stored in the project.
+- World of Warcraft and related names belong to Blizzard Entertainment. This project isn't affiliated with Blizzard.
+
+## License
+
+GNU Affero General Public License v3.0, full text in `LICENSE`.
+
+Data in `data/mdt` is distributed under GPL-2.0, text in `data/mdt/LICENSE`.
