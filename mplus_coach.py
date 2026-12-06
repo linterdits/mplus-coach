@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""M+ Coach v0.24 — живой разбор пуллов по файлу WoWCombatLog.
+"""M+ Coach v0.25 — живой разбор пуллов по файлу WoWCombatLog.
 
 Запуск:  python mplus_coach.py            окно поверх игры, читает свежий лог
          python mplus_coach.py --no-window --port 8765   только локальная страница, без окна
@@ -255,6 +255,13 @@ STR = {
     'm_lang': ('Мова', 'Language', 'Sprache', 'Lingua', 'Langue', '语言', 'Язык'),
     'm_close': ('Закрити', 'Close', 'Schließen', 'Chiudi', 'Fermer', '关闭', 'Закрыть'),
     'dlg_dir': ('Папка World of Warcraft/_retail_/Logs', 'World of Warcraft/_retail_/Logs folder', 'Ordner World of Warcraft/_retail_/Logs', 'Cartella World of Warcraft/_retail_/Logs', 'Dossier World of Warcraft/_retail_/Logs', 'World of Warcraft/_retail_/Logs 文件夹', 'Папка World of Warcraft/_retail_/Logs'),
+    'up_auto': ('Запускати Warcraft Logs Uploader', 'Start Warcraft Logs Uploader', 'Warcraft Logs Uploader starten', 'Avvia Warcraft Logs Uploader', 'Lancer Warcraft Logs Uploader', '启动 Warcraft Logs Uploader', 'Запускать Warcraft Logs Uploader'),
+    'up_pick': ('Вказати Uploader…', 'Choose Uploader…', 'Uploader auswählen…', 'Scegli Uploader…', 'Choisir Uploader…', '选择 Uploader…', 'Указать Uploader…'),
+    'up_running': ('Uploader працює', 'Uploader is running', 'Uploader läuft', 'Uploader in esecuzione', 'Uploader lancé', 'Uploader 正在运行', 'Uploader работает'),
+    'up_started': ('Uploader запущено', 'Uploader started', 'Uploader gestartet', 'Uploader avviato', 'Uploader démarré', 'Uploader 已启动', 'Uploader запущен'),
+    'up_missing': ('Uploader не знайдено: встанови його з warcraftlogs.com або вкажи шлях', 'Uploader not found: install it from warcraftlogs.com or choose its path', 'Uploader nicht gefunden: von warcraftlogs.com installieren oder Pfad wählen', 'Uploader non trovato: installalo da warcraftlogs.com o scegli il percorso', 'Uploader introuvable : installe-le depuis warcraftlogs.com ou choisis son chemin', '未找到 Uploader：请从 warcraftlogs.com 安装或选择路径', 'Uploader не найден: установи его с warcraftlogs.com или укажи путь'),
+    'up_off': ('Автозапуск Uploader вимкнено', 'Uploader autostart is off', 'Uploader-Autostart aus', 'Avvio automatico di Uploader disattivato', 'Démarrage auto d’Uploader désactivé', 'Uploader 自动启动已关闭', 'Автозапуск Uploader выключен'),
+    'dlg_up': ('Warcraft Logs Uploader.exe', 'Warcraft Logs Uploader.exe', 'Warcraft Logs Uploader.exe', 'Warcraft Logs Uploader.exe', 'Warcraft Logs Uploader.exe', 'Warcraft Logs Uploader.exe', 'Warcraft Logs Uploader.exe'),
     'dlg_file': ('Файл WoWCombatLog', 'WoWCombatLog file', 'WoWCombatLog-Datei', 'File WoWCombatLog', 'Fichier WoWCombatLog', 'WoWCombatLog 文件', 'Файл WoWCombatLog'),
     'gear': ('Екіпірування', 'Gear', 'Ausrüstung', 'Equipaggiamento', 'Équipement', '装备', 'Экипировка'),
     'gear_ilvl': ('рівень предметів %d', 'item level %d', 'Gegenstandsstufe %d', 'livello oggetti %d', "niveau d'objet %d", '装等 %d', 'уровень предметов %d'),
@@ -1102,6 +1109,54 @@ BAG_ITEM = re.compile(r'"([EB])\|(INVTYPE_\w+)\|(\d+)\|(\d+)\|([^"]*)"')
 BAG_CHAR = re.compile(r'\["([^"\]]+)"\]\s*=\s*\{')
 
 
+UPLOADER_EXE = 'Warcraft Logs Uploader.exe'
+
+
+def find_uploader(cfg):
+    """Путь к официальной программе загрузки Warcraft Logs: сохранённый вручную или стандартные места установки."""
+    p = cfg.get('wcl_uploader')
+    if p and os.path.isfile(p):
+        return p
+    roots = [os.environ.get('LOCALAPPDATA', ''), os.environ.get('ProgramFiles', ''), os.environ.get('ProgramFiles(x86)', '')]
+    for r in filter(None, roots):
+        for cand in (os.path.join(r, 'Programs', 'Warcraft Logs Uploader', UPLOADER_EXE), os.path.join(r, 'Warcraft Logs Uploader', UPLOADER_EXE)):
+            if os.path.isfile(cand):
+                return cand
+        for cand in glob.glob(os.path.join(r, 'Programs', '*', '*Warcraft Logs*.exe')):
+            if 'uninstall' not in os.path.basename(cand).lower():
+                return cand
+    return None
+
+
+def uploader_running(exe):
+    if os.name != 'nt':
+        return False
+    try:
+        out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq %s' % os.path.basename(exe), '/NH'], capture_output=True, text=True,
+                             timeout=5, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
+        return os.path.basename(exe).lower() in out.lower()
+    except Exception:
+        return False
+
+
+def start_uploader(cfg):
+    """Запускает Warcraft Logs Uploader, если он установлен и ещё не открыт. Сам ничего не загружает:
+    вход в аккаунт и живую загрузку настраивают в самом Uploader один раз."""
+    if not cfg.get('wcl_autostart', True):
+        return 'up_off'
+    exe = find_uploader(cfg)
+    if not exe:
+        return 'up_missing'
+    if uploader_running(exe):
+        return 'up_running'
+    try:
+        flags = getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+        subprocess.Popen([exe], cwd=os.path.dirname(exe), creationflags=flags, close_fds=True)
+        return 'up_started'
+    except Exception:
+        return 'up_missing'
+
+
 def install_addon(logs_dir):
     """Кладёт аддон в папку игры рядом с Logs. Возвращает True, если файлы на месте."""
     base = os.path.dirname(os.path.normpath(logs_dir or ''))
@@ -1471,7 +1526,10 @@ function render(s) {
     + '<label>' + esc(s.t.wcl_id) + '<input type="text" id="wid" value="' + esc(s.wcl_cfg.id) + '"></label>'
     + '<label>' + esc(s.t.wcl_secret) + '<input type="password" id="wsec" placeholder="' + (s.wcl_cfg.has_secret ? '••••••' : '') + '"></label>'
     + '<label>' + esc(s.t.wcl_region) + '<select id="wreg">' + ['eu', 'us', 'kr', 'tw', 'cn'].map(r => '<option' + (r === s.wcl_cfg.region ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></label>'
-    + '<button data-w="1">' + esc(s.t.wcl_save) + '</button></div>';
+    + '<button data-w="1">' + esc(s.t.wcl_save) + '</button>'
+    + '<button data-a="do=up_auto">' + (s.up.auto ? '• ' : '   ') + esc(s.t.up_auto) + '</button>'
+    + '<button data-a="do=uploader">' + esc(s.t.up_pick) + '</button>'
+    + (s.up.status ? '<small style="padding:2px 10px;opacity:.75">' + esc(s.up.status) + '</small>' : '') + '</div>';
   if (s.combat) {
     h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small></div>';
   } else if (!s.pull) {
@@ -1551,7 +1609,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'up_auto', 'up_pick')
 
 
 class Controller:
@@ -1801,8 +1859,12 @@ class Controller:
                 self.wcl.token = None
                 self.wcl.last_try = 0
                 save_cfg(self.cfg)
-            elif do in ('dir', 'file'):
+            elif do in ('dir', 'file', 'uploader'):
                 self.dialog = do
+            elif do == 'up_auto':
+                self.cfg['wcl_autostart'] = not self.cfg.get('wcl_autostart', True)
+                save_cfg(self.cfg)
+                self.up_status = start_uploader(self.cfg) if os.name == 'nt' else 'up_missing'
 
     def status(self):
         e = self.engine
@@ -1896,7 +1958,8 @@ class Controller:
             self.last_seen = time.time()
             e = self.engine
             st, fighting = self.status()
-            out = {'wcl_cfg': {'id': self.cfg.get('wcl_id', ''), 'has_secret': bool(self.cfg.get('wcl_secret')), 'region': self.cfg.get('wcl_region', 'eu')},
+            out = {'up': {'auto': self.cfg.get('wcl_autostart', True), 'status': tr(getattr(self, 'up_status', 'up_off')) if getattr(self, 'up_status', None) else ''},
+                   'wcl_cfg': {'id': self.cfg.get('wcl_id', ''), 'has_secret': bool(self.cfg.get('wcl_secret')), 'region': self.cfg.get('wcl_region', 'eu')},
                    'theme': dict(THEME, **self.cfg.get('theme', {})), 'fonts': FONTS, 'lang': LANG, 'langs': list(zip(LANGS, LANG_NAMES)), 't': {k: tr(k) for k in STATIC_KEYS},
                    'status': st, 'fighting': fighting, 'show_feed': self.show_feed, 'pull': None, 'roster': []}
             if fighting:
@@ -2026,6 +2089,8 @@ def run(open_ui=True, port=0):
     print('M+ Coach:', url)
     if open_ui:
         open_window(url)
+    if os.name == 'nt':
+        ctl.up_status = start_uploader(ctl.cfg)
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -2044,6 +2109,14 @@ def run(open_ui=True, port=0):
                     if d:
                         with ctl.lock:
                             ctl.use_dir(d)
+                elif kind == 'uploader':
+                    f = filedialog.askopenfilename(title=tr('dlg_up'), filetypes=[('exe', '*.exe')], parent=root)
+                    if f:
+                        with ctl.lock:
+                            ctl.cfg['wcl_uploader'] = f
+                            ctl.cfg['wcl_autostart'] = True
+                            save_cfg(ctl.cfg)
+                            ctl.up_status = start_uploader(ctl.cfg)
                 else:
                     f = filedialog.askopenfilename(title=tr('dlg_file'), initialdir=ctl.dir or '', filetypes=[('WoWCombatLog', '*.txt')], parent=root)
                     if f:
