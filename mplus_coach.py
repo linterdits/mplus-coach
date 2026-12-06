@@ -31,6 +31,8 @@ import webbrowser
 from collections import Counter, defaultdict, deque
 
 GAP = 5.0          # секунд без урона: пулл закончился
+CLEAR_GAP = 1.5    # секунд после смерти последнего моба в бою: пулл закончился раньше GAP
+PACK_GAP = 6.0     # секунд между первыми ударами по мобам: внутри одного пулла начался новый пак (чейнпул)
 # Внешние защиты хилов и их кулдауны без сокращающих талантов (WoWAnalyzer). Берём самый длинный кулдаун,
 # чтобы не писать «защита была готова», когда она на самом деле откатывалась.
 # Жажда крови и её аналоги (баф на игроке), боевые и лечебные зелья Midnight, камень здоровья (ID из WoWAnalyzer)
@@ -368,6 +370,9 @@ STR = {
     'cf_label': ('Моби, потрібні для ключа', 'Mobs needed for the key', 'Für den Schlüssel nötige Gegner', 'Mob necessari per la chiave', 'Monstres requis pour la clé', '钥石所需小怪', 'Мобы, нужные для ключа'),
     'cf_of': ('зі 100%', 'of 100%', 'von 100%', 'su 100%', 'sur 100%', '/ 100%', 'из 100%'),
     'cf_pull': ('Цей пул уже додав', 'This pull has added', 'Dieser Pull hat beigetragen', 'Questo pull ha aggiunto', 'Ce pull a ajouté', '本波已贡献', 'Этот пулл уже добавил'),
+    'packs_t': ('Паки в цьому пулі', 'Packs in this pull', 'Gruppen in diesem Pull', 'Gruppi in questo pull', 'Packs dans ce pull', '本波包含的小怪组', 'Паки в этом пулле'),
+    'pack_row': ('Пак %d · з %s: %s мобів для ключа', 'Pack %d · from %s: %s of the mobs needed', 'Gruppe %d · ab %s: %s der nötigen Gegner', 'Gruppo %d · da %s: %s dei mob necessari', 'Pack %d · à partir de %s : %s des monstres requis', '第 %d 组 · 自 %s：所需小怪 %s', 'Пак %d · с %s: %s мобов для ключа'),
+    'route_packs': ('паків у пулі: %d', 'packs in this pull: %d', 'Gruppen im Pull: %d', 'gruppi nel pull: %d', 'packs dans le pull : %d', '本波小怪组：%d', 'паков в пулле: %d'),
     'sum_pull_why': ('З чого складається підсумок', 'What the total is made of', 'Woraus sich die Summe ergibt', 'Da cosa è composto il totale', 'De quoi se compose le total', '合计由什么组成', 'Из чего складывается итог'),
     'sum_pull_total': ('Підсумок пулу', 'Pull total', 'Pull-Summe', 'Totale del pull', 'Total du pull', '本波合计', 'Итог пулла'),
     'sum_pulls_t': ('Пули', 'Pulls', 'Pulls', 'Pull', 'Pulls', '各波', 'Пуллы'),
@@ -654,6 +659,11 @@ class Pull:
         self.res = {}   # guid -> dict(pts, lo, hi, lines, quick, tip, feed)
         self.kicked = self.passed = 0
         self.kills = []       # NPC ID убитых мобов: по ним пулл ставится на карту MDT
+        self.kill_g = []      # (GUID, NPC ID) убитых мобов, по порядку
+        self.first = {}       # GUID моба -> когда его впервые ударили или он ударил
+        self.mob_dead = set() # GUID убитых мобов
+        self.cleared = None   # когда умер последний моб, который был в бою
+        self.packs = []       # [(секунда от начала пулла, [NPC ID убитых мобов пака])], если паков больше одного
         self.timeline = []    # (время, игрок, способность, тип): защита, контроль, прерывания и кулдауны всей группы
         self.deaths = []      # разборы смертей: кто, когда, вероятные причины, последние удары
         self.dead = set()
@@ -795,7 +805,7 @@ class Engine:
         self.last_t = t
         f = split_fields(line[sp + 2:].rstrip('\r\n'))
         cur = self.cur
-        if cur is not None and not cur.boss and t - cur.last > GAP:
+        if cur is not None and not cur.boss and (t - cur.last > GAP or (cur.cleared is not None and t - cur.cleared >= CLEAR_GAP)):
             self._finalize(cur.last)
         try:
             if f[0] == 'COMBATANT_INFO':
@@ -814,10 +824,16 @@ class Engine:
                 cur = self._touch(t)
                 cur.stats[sg].dmg += max(0, amt)
                 cur.mobs.setdefault(f[5], f[6])
+                if f[5] not in cur.first:
+                    cur.first[f[5]] = t
+                    cur.cleared = None
             elif f[5].startswith('Player-') and self._hostile(f[1], f[3]):
                 dg = self._grp(f[5], f[6], f[7])
                 if dg:
                     cur = self._touch(t)
+                    if f[1].startswith('Creature-') and f[1] not in cur.first:
+                        cur.first[f[1]] = t
+                        cur.cleared = None
                     st = cur.stats[dg]
                     st.taken += max(0, amt)
                     self.recent[dg].append((t, f[2], None if off == 9 else (f[10] if off == 12 else f[9]), max(0, amt), f[9] if off == 12 else ''))
@@ -957,6 +973,11 @@ class Engine:
                     parts = g.split('-')
                     if len(parts) > 5:
                         self.cur.kills.append(parts[5])
+                        self.cur.kill_g.append((g, parts[5]))
+                        cur = self.cur
+                        cur.mob_dead.add(g)
+                        if not cur.boss and all(m in cur.mob_dead for m in cur.first if m.startswith('Creature-')):
+                            cur.cleared = t
         elif ev == 'SPELL_SUMMON':
             if f[1].startswith('Player-'):
                 self.pet_owner[f[5]] = f[1]
@@ -1097,6 +1118,32 @@ class Engine:
         if self.cur is not None and not self.cur.boss:
             self._finalize(self.cur.last)
 
+    def _packs(self, p):
+        """Делит чейнпул на паки: новый пак начинается, когда моба, который идёт в счёт ключа,
+        впервые ударили через PACK_GAP секунд после последнего «нового» моба текущего пака."""
+        d = MDT.get(str((self.key or {}).get('cm'))) if self.key else None
+        cnt = {str(m['id']): m['count'] for m in d['mobs']} if d else {}
+        order = sorted(p.first.items(), key=lambda kv: kv[1])
+        packs, last = [], None
+        for g, t in order:
+            parts = g.split('-')
+            npc = parts[5] if len(parts) > 5 else ''
+            counts = cnt.get(npc, 0) > 0 if cnt else True
+            if counts and (last is None or t - last > PACK_GAP):
+                packs.append([t, set()])
+            if packs:
+                packs[-1][1].add(g)
+                if counts:
+                    last = t
+        if len(packs) < 2:
+            return []
+        out = []
+        for t0, gs in packs:
+            kills = [npc for g, npc in p.kill_g if g in gs]
+            if kills:
+                out.append((round(t0 - p.t0), kills))
+        return out if len(out) > 1 else []
+
     # ---------- итог пулла ----------
     def tank(self):
         for g in sorted(self.active):
@@ -1136,6 +1183,8 @@ class Engine:
         if tank and p.stats[tank].pn:
             st = p.stats[tank]
             p.pos = (st.px / st.pn, st.py / st.pn)
+        if not p.boss:
+            p.packs = self._packs(p)
         if len(p.dead) >= max(3, len(p.res) - 1):
             p.wipe = True
         self.pulls.append(p)
@@ -2141,6 +2190,7 @@ details small{display:block}
 .cf-bar{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
 .cf-bar i{position:absolute;top:0;bottom:0;border-radius:4px}.cf-done{left:0;background:linear-gradient(90deg,#9C86C9,#D8C2F5)}
 .cf-now{background:#B8E3F2;box-shadow:0 0 8px rgba(184,227,242,.8)}
+.pin.sub,.spin.sub b{font-size:10px;letter-spacing:-.3px}
 .swhy{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}.swhy .srow{grid-template-columns:1fr auto}.smap{flex:999 1 560px}.sfeed{flex:1 1 340px}
 .smapbox{position:relative;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.22)}
 .smapbox img{display:block;width:100%}
@@ -2300,12 +2350,15 @@ function render(s) {
     const rt = S.route;
     h += '<section class="smid"><div class="spanel smap"><h2>' + esc(rt ? rt.title : s.t.sum_pulls_t) + '</h2>';
     if (rt && rt.pulls.length) {
-      const pts = rt.pulls.filter(q => q.placed).map(q => q.x * 8 + ',' + q.y * 4.5).join(' ');
+      const pts = rt.pulls.filter(q => q.placed).flatMap(q => q.subs.length ? q.subs : [q]).map(q => q.x * 8 + ',' + q.y * 4.5).join(' ');
       h += '<div class="smapbox"><img src="' + rt.img + '" alt=""><svg viewBox="0 0 800 450" preserveAspectRatio="none"><polyline points="' + pts + '"/></svg>'
-        + rt.pulls.filter(q => q.placed).map(q => '<button class="spin ' + (q.pts < 0 ? 'neg' : 'pos') + (q.sel ? ' sel' : '') + (q.boss ? ' boss' : '') + '" style="left:' + q.x + '%;top:' + q.y + '%" data-a="do=sumpull&i=' + q.n + '"><b>' + q.n + '</b><span>' + sign(q.pts) + '</span></button>').join('') + '</div>'
+        + rt.pulls.filter(q => q.placed).map(q => q.subs.length
+          ? q.subs.map((u, k) => '<button class="spin sub ' + (q.pts < 0 ? 'neg' : 'pos') + (q.sel ? ' sel' : '') + '" style="left:' + u.x + '%;top:' + u.y + '%" data-a="do=sumpull&i=' + q.n + '"><b>' + q.n + '.' + (k + 1) + '</b>' + (k === q.subs.length - 1 ? '<span>' + sign(q.pts) + '</span>' : '') + '</button>').join('')
+          : '<button class="spin ' + (q.pts < 0 ? 'neg' : 'pos') + (q.sel ? ' sel' : '') + (q.boss ? ' boss' : '') + '" style="left:' + q.x + '%;top:' + q.y + '%" data-a="do=sumpull&i=' + q.n + '"><b>' + q.n + '</b><span>' + sign(q.pts) + '</span></button>').join('') + '</div>'
         + '<div class="slegend">' + esc(s.t.sum_legend) + '</div>';
     }
     h += '</div><div class="spanel sfeed"><h2>' + esc(S.pull_title) + '</h2><div class="ssm">' + esc(s.t.sum_pull_n) + '</div>'
+      + (S.packs && S.packs.length ? '<div class="swhy"><div class="xh">' + esc(s.t.packs_t) + '</div>' + S.packs.map(x => '<div class="srow"><span>' + esc(x) + '</span></div>').join('') + '</div>' : '')
       + S.feed.map(f => feedRow(f, s.sel, 'srow')).join('')
       + (S.pull_lines && S.pull_lines.length ? '<div class="swhy"><div class="xh">' + esc(s.t.sum_pull_why) + '</div>' + S.pull_lines.map(l => '<div class="srow"><span>' + esc(l[1]) + '</span><b class="' + cls(l[0]) + '">' + sign(l[0]) + '</b></div>').join('') + '</div>' : '')
       + '<div class="srow stotal"><span>' + esc(s.t.sum_pull_total) + '</span><b class="' + cls(S.pull_pts) + '">' + sign(S.pull_pts) + '</b></div></div></section>';
@@ -2346,10 +2399,10 @@ function render(s) {
     }
     const rt = p.route;
     if (rt && rt.pulls.length && !s.show_feed) {
-      const pts = rt.pulls.filter(q => q.placed).map(q => q.x * 3.64 + ',' + q.y * 2.43).join(' ');
+      const pts = rt.pulls.filter(q => q.placed).flatMap(q => q.subs.length ? q.subs : [q]).map(q => q.x * 3.64 + ',' + q.y * 2.43).join(' ');
       h += '<div class="panel route"><div class="row"><span><b>' + esc(rt.title) + '</b><br><small>' + esc(rt.forces) + '</small></span></div>'
         + '<div class="mapbox"><img src="' + rt.img + '" alt=""><svg viewBox="0 0 364 243" preserveAspectRatio="none"><polyline points="' + pts + '"/></svg>'
-        + rt.pulls.filter(q => q.placed).map(q => '<button class="pin ' + (q.pts < 0 ? 'neg' : 'pos') + (q.sel ? ' sel' : '') + (q.boss ? ' boss' : '') + '" style="left:' + q.x + '%;top:' + q.y + '%" data-a="do=pullsel&i=' + q.n + '" aria-label="' + q.n + '">' + q.n + '</button>').join('')
+        + rt.pulls.filter(q => q.placed).flatMap(q => q.subs.length ? q.subs.map((u, k) => Object.assign({}, q, u, {lab: q.n + '.' + (k + 1), sub: true})) : [Object.assign({}, q, {lab: '' + q.n})]).map(q => '<button class="pin ' + (q.pts < 0 ? 'neg' : 'pos') + (q.sel ? ' sel' : '') + (q.boss ? ' boss' : '') + (q.sub ? ' sub' : '') + '" style="left:' + q.x + '%;top:' + q.y + '%" data-a="do=pullsel&i=' + q.n + '" aria-label="' + q.lab + '">' + q.lab + '</button>').join('')
         + '</div></div>';
     }
     const w = p.wcl;
@@ -2419,7 +2472,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pull_why', 'cf_label', 'cf_of', 'cf_pull', 'sum_kicks_t', 'th_cast', 'th_kicked', 'th_passed', 'th_ready', 'th_forces', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pull_why', 'packs_t', 'cf_label', 'cf_of', 'cf_pull', 'sum_kicks_t', 'th_cast', 'th_kicked', 'th_passed', 'th_ready', 'th_forces', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -2515,7 +2568,7 @@ class Controller:
                     feed = self.engine.feed
                     for ln in lines:
                         feed(ln)
-                elif now - self.last_data > 12:
+                elif now - self.last_data > (CLEAR_GAP + 0.5 if self.engine.cur is not None and self.engine.cur.cleared is not None else 12):
                     self.engine.idle()
                 if self.engine.key_seq != self.key_seq:      # новый ключ или перезапуск: показываем последний пулл
                     self.key_seq, self.sel_pull, self.show_feed = self.engine.key_seq, None, False
@@ -2581,27 +2634,42 @@ class Controller:
             by_id.setdefault(str(m['id']), []).append(m)
         used, pos, pulls, done = set(), list(d['entrance'] or [420, -280]), [], 0
         for p in e.pulls:
-            pts, forces = [], 0
-            for npc in p.kills:
-                best = None
-                for m in by_id.get(npc, ()):
-                    for ci, c in enumerate(m['clones']):
-                        key_ = (m['id'], ci)
-                        if key_ in used:
-                            continue
-                        dist = (c[0] - pos[0]) ** 2 + (c[1] - pos[1]) ** 2
-                        if best is None or dist < best[0]:
-                            best = (dist, key_, c, m['count'])
-                if best:
-                    used.add(best[1])
-                    pts.append(best[2])
-                    forces += best[3]
-            if pts:
-                pos = [sum(c[0] for c in pts) / len(pts), sum(c[1] for c in pts) / len(pts)]
-            done += forces
-            pulls.append({'n': p.n, 'x': round(pos[0] / 840 * 100, 2), 'y': round(-pos[1] / 560 * 100, 2), 'placed': bool(pts),
-                          'forces': round(100 * forces / d['total'], 1) if d['total'] else 0, 'boss': p.boss})
+            groups = [kl for _, kl in p.packs] if p.packs else [p.kills]
+            subs, all_pts, all_forces = [], [], 0
+            for kl in groups:
+                pts, forces = self._place(kl, by_id, used, pos)
+                if pts:
+                    pos = [sum(c[0] for c in pts) / len(pts), sum(c[1] for c in pts) / len(pts)]
+                    subs.append({'x': round(pos[0] / 840 * 100, 2), 'y': round(-pos[1] / 560 * 100, 2),
+                                 'forces': round(100 * forces / d['total'], 1) if d['total'] else 0})
+                all_pts += pts
+                all_forces += forces
+            done += all_forces
+            if all_pts:
+                pos = [sum(c[0] for c in all_pts) / len(all_pts), sum(c[1] for c in all_pts) / len(all_pts)]
+            pulls.append({'n': p.n, 'x': round(pos[0] / 840 * 100, 2), 'y': round(-pos[1] / 560 * 100, 2), 'placed': bool(all_pts),
+                          'forces': round(100 * all_forces / d['total'], 1) if d['total'] else 0, 'boss': p.boss,
+                          'subs': subs if len(subs) > 1 else []})
         return {'img': '/map/%s.jpg' % d['key'], 'pulls': pulls, 'total': round(100 * done / d['total'], 1) if d['total'] else 0}
+
+    @staticmethod
+    def _place(kills, by_id, used, pos):
+        pts, forces = [], 0
+        for npc in kills:
+            best = None
+            for m in by_id.get(npc, ()):
+                for ci, c in enumerate(m['clones']):
+                    key_ = (m['id'], ci)
+                    if key_ in used:
+                        continue
+                    dist = (c[0] - pos[0]) ** 2 + (c[1] - pos[1]) ** 2
+                    if best is None or dist < best[0]:
+                        best = (dist, key_, c, m['count'])
+            if best:
+                used.add(best[1])
+                pts.append(best[2])
+                forces += best[3]
+        return pts, forces
 
     def _thr_jobs(self):
         e, k = self.engine, self.engine.key
@@ -2902,9 +2970,16 @@ class Controller:
             return None
         for k_, p in enumerate(r['pulls']):
             p['sel'] = k_ == i
+            # паки одного пулла часто стоят рядом: раздвигаем точки, чтобы номера не накрывали друг друга
+            for a_, sb in enumerate(p['subs'][1:], 1):
+                pv = p['subs'][a_ - 1]
+                if abs(sb['x'] - pv['x']) < 8 and abs(sb['y'] - pv['y']) < 10:
+                    sb['x'] = round(pv['x'] + 8, 2)
             p['pts'] = self.engine.pulls[k_].res.get(self.sel_player, {}).get('pts', 0)
         r['title'] = tr('route_title')
         r['forces'] = tr('route_forces', r['pulls'][i]['forces'], r['total']) if r['pulls'] else ''
+        if r['pulls'] and r['pulls'][i]['subs']:
+            r['forces'] += ' · ' + tr('route_packs', len(r['pulls'][i]['subs']))
         return r
 
     def _wcl_view(self, pl):
@@ -3187,6 +3262,9 @@ class Controller:
         feed = [(clock(t), str(txt) + (' · ×%d' % n if n > 1 else ''), 0) + feed_ref(txt)
                 for t, n, txt, pts in sorted(groups.values(), key=lambda g: g[0])][-30:]
         pull_lines = [(x[0], str(x[1])) for x in r['lines'] if x[0]]
+        rv = self._route_view(i)
+        subs = rv['pulls'][i]['subs'] if rv and i < len(rv['pulls']) else []
+        packs = [tr('pack_row', k_ + 1, clock(t_), pct_s(sb['forces'], True)) for k_, ((t_, _), sb) in enumerate(zip(p.packs, subs))] if len(subs) == len(p.packs) else []
         rows = []
         for q in e.pulls:
             rr = q.res.get(me)
@@ -3223,7 +3301,8 @@ class Controller:
             'score': '—' if score is None else score, 'avg': avg,
             'wcl': w,
             'party': party, 'cats': cats,
-            'route': self._route_view(i),
+            'route': rv,
+            'packs': packs,
             'pull_title': tr('sum_pull', p.n, str(p.name)), 'feed': feed, 'pull_pts': r['pts'], 'pull_lines': pull_lines, 'kicks': kicks,
             'rows': rows, 'fixes': fixes, 'gear': self.gear_rows(pl),
             'cmp': self._compare(pl) if getattr(self, 'show_cmp', False) else None, 'cmp_open': bool(getattr(self, 'show_cmp', False)),
