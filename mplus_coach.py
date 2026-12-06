@@ -334,6 +334,7 @@ STR = {
     'cs_aggro': ('Моби на інших гравцях: %d ударів', 'Mobs on other players: %d hits', 'Mobs auf anderen Spielern: %d Treffer', 'Mob su altri giocatori: %d colpi', 'Monstres sur d’autres joueurs : %d coups', '怪物攻击其他玩家：%d 次', 'Мобы на других игроках: %d ударов'),
     'sum_pull': ('Пул %d · %s', 'Pull %d · %s', 'Pull %d · %s', 'Pull %d · %s', 'Pull %d · %s', '第 %d 波 · %s', 'Пулл %d · %s'),
     'sum_pull_n': ('Подія по секундах. Натискання на пак на карті або на рядок таблиці відкриває його пул.', 'Events by the second. Click a pack on the map or a table row to open its pull.', 'Ereignisse sekundengenau. Klick auf ein Paket auf der Karte oder eine Tabellenzeile öffnet den Pull.', 'Eventi al secondo. Clicca un gruppo sulla mappa o una riga della tabella per aprire il pull.', 'Événements à la seconde. Cliquez un pack sur la carte ou une ligne du tableau pour ouvrir le pull.', '按秒的事件。点击地图上的怪群或表格行打开该波。', 'События по секундам. Нажатие на пак на карте или на строку таблицы открывает его пулл.'),
+    'sum_pull_why': ('З чого складається підсумок', 'What the total is made of', 'Woraus sich die Summe ergibt', 'Da cosa è composto il totale', 'De quoi se compose le total', '合计由什么组成', 'Из чего складывается итог'),
     'sum_pull_total': ('Підсумок пулу', 'Pull total', 'Pull-Summe', 'Totale del pull', 'Total du pull', '本波合计', 'Итог пулла'),
     'sum_pulls_t': ('Пули', 'Pulls', 'Pulls', 'Pull', 'Pulls', '各波', 'Пуллы'),
     'th_n': ('№', '#', '#', 'N.', 'N°', '#', '№'),
@@ -2019,7 +2020,7 @@ details small{display:block}
 .scat-l{font-size:13px;color:#D6CEE8;line-height:1.5}
 .smid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .spanel{background:rgba(var(--panel),.72);backdrop-filter:blur(10px);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.smap{flex:999 1 560px}.sfeed{flex:1 1 340px}
+.swhy{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}.swhy .srow{grid-template-columns:1fr auto}.smap{flex:999 1 560px}.sfeed{flex:1 1 340px}
 .smapbox{position:relative;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.22)}
 .smapbox img{display:block;width:100%}
 .smapbox svg{position:absolute;inset:0;width:100%;height:100%}
@@ -2183,6 +2184,7 @@ function render(s) {
     }
     h += '</div><div class="spanel sfeed"><h2>' + esc(S.pull_title) + '</h2><div class="ssm">' + esc(s.t.sum_pull_n) + '</div>'
       + S.feed.map(f => feedRow(f, s.sel, 'srow')).join('')
+      + (S.pull_lines && S.pull_lines.length ? '<div class="swhy"><div class="xh">' + esc(s.t.sum_pull_why) + '</div>' + S.pull_lines.map(l => '<div class="srow"><span>' + esc(l[1]) + '</span><b class="' + cls(l[0]) + '">' + sign(l[0]) + '</b></div>').join('') + '</div>' : '')
       + '<div class="srow stotal"><span>' + esc(s.t.sum_pull_total) + '</span><b class="' + cls(S.pull_pts) + '">' + sign(S.pull_pts) + '</b></div></div></section>';
     h += '<section class="spanel"><h2>' + esc(s.t.sum_pulls_t) + '</h2><table><thead><tr><th>' + esc(s.t.th_n) + '</th><th>' + esc(s.t.th_pull) + '</th><th>' + esc(s.t.th_dur) + '</th><th>' + esc(s.t.th_pts) + '</th><th>' + esc(s.t.th_note) + '</th></tr></thead><tbody>'
       + S.rows.map(r => '<tr class="' + (r.sel ? 'sel' : '') + '" data-a="do=sumpull&i=' + r.n + '"><td>' + r.n + '</td><td>' + esc(r.name) + '</td><td>' + r.dur + '</td><td class="' + cls(r.pts) + '">' + sign(r.pts) + '</td><td>' + esc(r.note) + '</td></tr>').join('') + '</tbody></table></section>';
@@ -2279,7 +2281,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pull_why', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -3029,7 +3031,18 @@ class Controller:
         i = self.sum_pull
         p = e.pulls[i]
         r = p.res.get(me) or {'feed': [], 'pts': 0, 'lines': []}
-        feed = [(clock(t), str(txt), pts) + feed_ref(txt) for t, pts, txt in r['feed'][-30:]]
+        # одинаковые события пулла сворачиваются в одну строку: время первого, «×N», сумма баллов
+        groups = {}
+        for t, pts, txt in r['feed']:
+            gk = (str(txt), pts)
+            if gk in groups:
+                groups[gk][1] += 1
+            else:
+                groups[gk] = [t, 1, txt, pts]
+        # баллы здесь не показываем: итог пулла считается по правилам (с потолками), его раскладка идёт ниже
+        feed = [(clock(t), str(txt) + (' · ×%d' % n if n > 1 else ''), 0) + feed_ref(txt)
+                for t, n, txt, pts in sorted(groups.values(), key=lambda g: g[0])][-30:]
+        pull_lines = [(x[0], str(x[1])) for x in r['lines'] if x[0]]
         rows = []
         for q in e.pulls:
             rr = q.res.get(me)
@@ -3049,7 +3062,7 @@ class Controller:
             'wcl': w,
             'party': party, 'cats': cats,
             'route': self._route_view(i),
-            'pull_title': tr('sum_pull', p.n, str(p.name)), 'feed': feed, 'pull_pts': r['pts'],
+            'pull_title': tr('sum_pull', p.n, str(p.name)), 'feed': feed, 'pull_pts': r['pts'], 'pull_lines': pull_lines,
             'rows': rows, 'fixes': fixes, 'gear': self.gear_rows(pl),
             'cmp': self._compare(pl) if getattr(self, 'show_cmp', False) else None, 'cmp_open': bool(getattr(self, 'show_cmp', False)),
         }
