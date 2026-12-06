@@ -67,7 +67,21 @@ From top to bottom:
 
 Trinkets in bags are visible for every group member who also runs M+ Coach. Out of combat, the addons share equipped and bag trinkets with each other. The game writes this data to disk on `/reload` or logout, so other players' bags show up in the program after your first `/reload`. For players without M+ Coach, only equipped gear from the combat log is visible.
 
-Gear swaps are visible for the whole group, even without the addon. The game writes every player's gear to the log at the start of the key and before each boss. The program compares these records and shows in the gear block and the feed what changed before the key (since the previous key or boss) and before which boss. A swap made between two trash pulls only shows up at the next boss.
+Gear swaps are visible for the whole group, even without the addon. The game writes every player's gear to the log at the start of the key and before each boss. The program compares these records and shows what changed since the previous key. The game doesn't allow gear changes inside a key, so a mid-key swap means someone left the dungeon.
+
+### Gear checks
+
+Besides missing enchants and empty sockets, the program compares gear with what top players of the same spec use. The data comes from [Archon](https://www.archon.gg) (keys +7 and higher over the last 14 days) and lives in `data/archon.json`. Enchant and gem IDs are matched using the WoWAnalyzer tables.
+
+- **Low-quality enchant**: rank 1 is applied when rank 2 exists.
+- **Rare enchant**: the slot has an enchant used by fewer than 10% of top players of the spec, while the most popular one is used by 30% or more.
+- **No epic gem** (Eversong Diamond) even though there are sockets.
+- **Low-quality or rare gem.**
+- **A socket can be added**: the helm, belt or bracers have no socket, and 10% or more of top players of the spec wear that item. A Miasmic Jewelbinder adds the socket; Vaultkeeper Elysa next to the Great Vault sells it for 6 Thalassian Token of Merit. The program doesn't suggest spending a token on items top players don't wear.
+
+In the combat log items only have a number (item ID). It's the same number as in the item's Wowhead address: `wowhead.com/item=244576`. The program loads names from Wowhead in the interface language and remembers them. Without internet you'll see the number instead.
+
+To refresh the Archon data, export it again into `tools/archon_raw.txt` and run `python tools/build_archon.py path/to/WoWAnalyzer tools/archon_raw.txt .`.
 
 The `‹` and `›` buttons flip through pulls. When a new pull starts, the window jumps to it.
 
@@ -219,6 +233,7 @@ GitHub builds `MPlusCoach.exe` and publishes `MPlusCoach-windows.zip` on the Rel
 - Dangerous dungeon abilities were collected from the [Wowhead](https://www.wowhead.com/guide/midnight/mythic-plus-season-overview) dungeon guides for Midnight Season 2.
 - Dungeon maps and mob data come from [Mythic Dungeon Tools](https://github.com/Nnoggie/MythicDungeonTools) by Nnoggie (GPL-2.0). They're kept separately in `data/mdt` together with the MDT license.
 - Percentile thresholds and parses are fetched from the [Warcraft Logs](https://www.warcraftlogs.com) API while the program runs and aren't stored in the project.
+- Popular items, enchants and gems per spec come from [Archon](https://www.archon.gg). Item names load from Wowhead while the program runs.
 - Class icons load from Wowhead and Blizzard servers when shown and aren't stored in the project.
 - World of Warcraft and related names belong to Blizzard Entertainment. This project isn't affiliated with Blizzard.
 

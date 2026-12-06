@@ -126,6 +126,14 @@ MDT_KICKS = {str(k) for _d in MDT.values() for _m in _d['mobs'] for k in _m['kic
 DMG = {'SWING_DAMAGE', 'SPELL_DAMAGE', 'SPELL_PERIODIC_DAMAGE', 'RANGE_DAMAGE', 'ENVIRONMENTAL_DAMAGE',
        'SPELL_BUILDING_DAMAGE', 'DAMAGE_SHIELD', 'DAMAGE_SPLIT'}
 # Экипировка из COMBATANT_INFO: (предмет, уровень, (зачарования), (бонусы), (камни)), слоты идут по порядку инвентаря.
+# Бонусы предмета, которые дают гнёзда (WoWAnalyzer: socketBonusId для Midnight и The War Within): бонус -> гнёзд.
+SOCKET_BONUS = {523: 1, 563: 1, 564: 1, 565: 1, 572: 1, 608: 1, 1808: 1, 3475: 1, 3522: 1, 4802: 1, 6514: 1, 6672: 1, 6935: 1, 7576: 1, 7580: 1, 7935: 1, 8289: 1, 8780: 1, 8781: 2, 8782: 3, 8810: 1, 9413: 1, 9436: 1, 9438: 1, 9516: 1, 10397: 1, 10531: 1, 10589: 1, 10591: 1, 10596: 1, 10597: 1, 10601: 2, 10602: 2, 10608: 2, 10609: 2, 10615: 2, 10616: 2, 10622: 2, 10623: 2, 10629: 3, 10630: 3, 10636: 3, 10637: 3, 10643: 3, 10644: 3, 10650: 3, 10651: 3, 10657: 3, 10658: 3, 10659: 3, 10663: 3, 10666: 3, 10670: 3, 10674: 3, 10677: 3, 10681: 3, 10684: 3, 10688: 3, 10691: 3, 10695: 3, 10698: 3, 10702: 3, 10705: 3, 10709: 3, 10712: 3, 10716: 3, 10719: 3, 10733: 3, 10734: 3, 10735: 3, 10736: 3, 10737: 3, 10738: 3, 10739: 3, 10740: 3, 10741: 3, 10742: 3, 10743: 3, 10766: 3, 10767: 3, 10768: 3, 10769: 3, 10770: 3, 10771: 3, 10772: 3, 10773: 3, 10774: 3, 10775: 3, 10776: 3, 10835: 1, 10836: 2, 10838: 3, 10878: 1, 10879: 2, 10880: 3, 11145: 3, 11146: 3, 11147: 3, 11148: 3, 11149: 3, 11150: 3, 11151: 3, 11152: 3, 11153: 3, 11154: 3, 11307: 1, 12055: 1, 12056: 1, 13576: 1, 13579: 2}
+JEWELBINDER_SLOTS = (0, 5, 8)   # Miasmic Jewelbinder: шлем, пояс, запястья (Midnight Season 2)
+try:
+    with open(os.path.join(HERE, 'data', 'archon.json'), encoding='utf-8') as _fh:
+        ARCHON = json.load(_fh)
+except (OSError, ValueError):
+    ARCHON = {'enchants': {}, 'gems': {}, 'specs': {}}
 GEAR = re.compile(r'\((\d+),(\d+),\(([\d,]*)\),\(([\d,]*)\),\(([\d,]*)\)\)')
 ENCH_SLOTS = (4, 6, 7, 10, 11, 15)   # грудь, ноги, обувь, кольца, оружие: список слотов по данным WoWAnalyzer для Midnight
 GEM_SLOTS = (1, 10, 11)              # шея и кольца: по одному гнезду
@@ -287,6 +295,12 @@ STR = {
     'gear_ilvl': ('рівень предметів %d', 'item level %d', 'Gegenstandsstufe %d', 'livello oggetti %d', "niveau d'objet %d", '装等 %d', 'уровень предметов %d'),
     'gear_ench': ('Немає зачарування: %s', 'Missing enchant: %s', 'Verzauberung fehlt: %s', 'Incantamento mancante: %s', 'Enchantement manquant : %s', '缺少附魔：%s', 'Нет зачарования: %s'),
     'gear_gem': ('Порожні гнізда: %s', 'Empty sockets: %s', 'Leere Sockel: %s', 'Incavi vuoti: %s', 'Châsses vides : %s', '空插槽：%s', 'Пустые гнёзда: %s'),
+    'ench_low': ('%s: «%s» нижчої якості (ранг 1), ранг 2 сильніший', '%s: “%s” is the lower quality (rank 1), rank 2 is stronger', '%s: „%s“ in niedriger Qualität (Rang 1), Rang 2 ist stärker', '%s: «%s» di qualità inferiore (grado 1), il grado 2 è più forte', '%s : « %s » de qualité inférieure (rang 1), le rang 2 est plus fort', '%s：「%s」品质较低（1级），2级更强', '%s: «%s» низкого качества (ранг 1), ранг 2 сильнее'),
+    'ench_rare': ('%s: «%s» бере %d%% сильних гравців цього спеку, частіше беруть «%s» (%d%%)', '%s: “%s” is used by %d%% of top players of this spec, “%s” is more common (%d%%)', '%s: „%s“ nutzen %d%% der starken Spieler dieser Spezialisierung, häufiger ist „%s“ (%d%%)', '%s: «%s» lo usa il %d%% dei migliori giocatori di questa specializzazione, più comune «%s» (%d%%)', '%s : « %s » est pris par %d%% des meilleurs joueurs de cette spé, « %s » est plus courant (%d%%)', '%s：「%s」只有 %d%% 的高手使用，更常见的是「%s」（%d%%）', '%s: «%s» берут %d%% сильных игроков этого спека, чаще берут «%s» (%d%%)'),
+    'gem_no_epic': ('Немає епічного каменя: %s бере %d%% сильних гравців', 'No epic gem: %s is used by %d%% of top players', 'Kein epischer Edelstein: %s nutzen %d%% der starken Spieler', 'Nessuna gemma epica: %s la usa il %d%% dei migliori giocatori', 'Pas de gemme épique : %s est prise par %d%% des meilleurs joueurs', '没有史诗宝石：%d%% 的高手使用 %s', 'Нет эпического камня: %s берут %d%% сильных игроков'),
+    'gem_low': ('Камінь «%s» нижчої якості (ранг 1)', 'Gem “%s” is the lower quality (rank 1)', 'Edelstein „%s“ in niedriger Qualität (Rang 1)', 'Gemma «%s» di qualità inferiore (grado 1)', 'Gemme « %s » de qualité inférieure (rang 1)', '宝石「%s」品质较低（1级）', 'Камень «%s» низкого качества (ранг 1)'),
+    'gem_rare': ('Камінь «%s» рідко беруть, найчастіше «%s» (%d%%)', 'Gem “%s” is rarely used, the most common is “%s” (%d%%)', 'Edelstein „%s“ ist selten, am häufigsten „%s“ (%d%%)', 'Gemma «%s» poco usata, la più comune è «%s» (%d%%)', 'Gemme « %s » rarement prise, la plus courante est « %s » (%d%%)', '宝石「%s」很少有人用，最常见的是「%s」（%d%%）', 'Камень «%s» берут редко, чаще всего «%s» (%d%%)'),
+    'socket_add': ('%s: «%s» без гнізда, а цю річ носять %d%% сильних гравців спеку. Гніздо додає Miasmic Jewelbinder (6 Thalassian Token of Merit у Vaultkeeper Elysa)', '%s: “%s” has no socket, and %d%% of top players of this spec wear it. Add one with a Miasmic Jewelbinder (6 Thalassian Token of Merit from Vaultkeeper Elysa)', '%s: „%s“ hat keinen Sockel, %d%% der starken Spieler tragen es. Sockel mit Miasmic Jewelbinder hinzufügen (6 Thalassian Token of Merit bei Vaultkeeper Elysa)', '%s: «%s» senza incavo, e lo indossa il %d%% dei migliori giocatori. Aggiungilo con Miasmic Jewelbinder (6 Thalassian Token of Merit da Vaultkeeper Elysa)', '%s : « %s » sans châsse, et %d%% des meilleurs joueurs le portent. Ajoutez-en une avec Miasmic Jewelbinder (6 Thalassian Token of Merit chez Vaultkeeper Elysa)', '%s：「%s」没有插槽，%d%% 的高手穿这件。可用 Miasmic Jewelbinder 添加（在 Vaultkeeper Elysa 处 6 个 Thalassian Token of Merit）', '%s: «%s» без гнезда, а эту вещь носят %d%% сильных игроков спека. Гнездо добавляет Miasmic Jewelbinder (6 Thalassian Token of Merit у Vaultkeeper Elysa)'),
     'gear_ok': ('Зачарування і камені на місці.', 'Enchants and gems are in place.', 'Verzauberungen und Edelsteine sind vollständig.', 'Incantamenti e gemme sono a posto.', 'Enchantements et gemmes sont en place.', '附魔和宝石齐全。', 'Зачарования и камни на месте.'),
     'gear_trinkets': ('Аксесуари: %s', 'Trinkets: %s', 'Schmuckstücke: %s', 'Monili: %s', 'Bijoux : %s', '饰品：%s', 'Аксессуары: %s'),
     'gear_none': ('Дані про екіпірування з’являться на початку ключа або бою з босом.', 'Gear data appears at the start of a key or a boss fight.', 'Ausrüstungsdaten erscheinen zu Beginn eines Schlüssels oder Bosskampfs.', "I dati sull'equipaggiamento appaiono all'inizio di una chiave o di un boss.", "Les données d'équipement apparaissent au début d'une clé ou d'un boss.", '装备数据会在钥石或首领战开始时出现。', 'Данные об экипировке появятся в начале ключа или боя с боссом.'),
@@ -306,7 +320,7 @@ STR = {
     'slot_14': ('плащ', 'back', 'Rücken', 'mantello', 'dos', '披风', 'плащ'),
     'slot_16': ('ліва рука', 'off hand', 'Nebenhand', 'mano secondaria', 'main gauche', '副手', 'левая рука'),
     'swap_key': ('Заміна перед ключем, %s: %s → %s', 'Swapped before the key, %s: %s → %s', 'Vor dem Schlüssel gewechselt, %s: %s → %s', 'Cambiato prima della chiave, %s: %s → %s', 'Changé avant la clé, %s : %s → %s', '钥石前更换 %s：%s → %s', 'Замена перед ключом, %s: %s → %s'),
-    'swap_boss': ('Заміна перед «%s», %s: %s → %s', 'Swapped before “%s”, %s: %s → %s', 'Vor „%s“ gewechselt, %s: %s → %s', 'Cambiato prima di «%s», %s: %s → %s', 'Changé avant « %s », %s : %s → %s', '在「%s」前更换 %s：%s → %s', 'Замена перед «%s», %s: %s → %s'),
+    'swap_boss': ('Заміна посеред ключа, перед «%s» (хтось виходив з підземелля), %s: %s → %s', 'Swapped mid-key, before “%s” (someone left the dungeon), %s: %s → %s', 'Mitten im Schlüssel gewechselt, vor „%s“ (jemand hat den Dungeon verlassen), %s: %s → %s', 'Cambiato a metà chiave, prima di «%s» (qualcuno è uscito dal dungeon), %s: %s → %s', 'Changé en pleine clé, avant « %s » (quelqu’un a quitté le donjon), %s : %s → %s', '钥石中途在「%s」前更换（有人离开了地下城）%s：%s → %s', 'Замена посреди ключа, перед «%s» (кто-то выходил из подземелья), %s: %s → %s'),
     'slot_1': ('шия', 'neck', 'Hals', 'collo', 'cou', '项链', 'шея'),
     'bag_trinkets': ('Аксесуари в сумках: %s', 'Trinkets in bags: %s', 'Schmuckstücke in den Taschen: %s', 'Monili nelle borse: %s', 'Bijoux dans les sacs : %s', '背包中的饰品：%s', 'Аксессуары в сумках: %s'),
     'bag_better': ('У сумках є аксесуар вищого рівня: %s', 'A higher item level trinket is in your bags: %s', 'In den Taschen liegt ein Schmuckstück mit höherer Stufe: %s', 'Nelle borse c’è un monile di livello più alto: %s', 'Un bijou de niveau supérieur est dans tes sacs : %s', '背包里有更高装等的饰品：%s', 'В сумках есть аксессуар выше уровнем: %s'),
@@ -803,7 +817,8 @@ class Engine:
                 self.version += 1
 
     def _gear(self, guid, raw, t=0.0):
-        items = [(int(a), int(b), [x for x in c.split(',') if x and x != '0'], [x for x in e.split(',') if x and x != '0']) for a, b, c, _d, e in GEAR.findall(raw)]
+        items = [(int(a), int(b), [x for x in c.split(',') if x and x != '0'], [x for x in e.split(',') if x and x != '0'],
+                  [int(x) for x in d.split(',') if x]) for a, b, c, d, e in GEAR.findall(raw)]
         if len(items) < 16:
             return
         pl = self.players.get(guid)
@@ -815,7 +830,16 @@ class Engine:
             'ench': [i for i in ENCH_SLOTS if items[i][0] and not items[i][2]],
             'gems': [i for i in GEM_SLOTS if items[i][0] and not items[i][3]],
             'trinkets': [(it[0], it[1]) for it in items[12:14] if it[0]],
+            'ids': {i: it[0] for i, it in enumerate(items[:17]) if it[0]},
+            'ench_ids': {i: [int(x) for x in it[2]] for i, it in enumerate(items[:17]) if it[2]},
+            'gem_ids': {i: [int(x) for x in it[3]] for i, it in enumerate(items[:17]) if it[3]},
+            # сколько гнёзд у вещи по её бонусам; None, если бонусы не сказали ничего
+            'sockets': {i: max([SOCKET_BONUS[b] for b in it[4] if b in SOCKET_BONUS] or [0]) for i, it in enumerate(items[:17]) if it[0]},
         }
+        # пустые гнёзда считаем по бонусам вещи, если они известны
+        known = [i for i in range(17) if items[i][0] and pl.prep['sockets'].get(i)]
+        if known:
+            pl.prep['gems'] = [i for i in known if pl.prep['sockets'][i] > len(items[i][3])]
         # Игра пишет COMBATANT_INFO в начале ключа и перед каждым боссом. Сравниваем с прошлой записью,
         # чтобы увидеть смену вещей: перед ключом (с прошлого ключа или босса) и между боссами.
         now = [(it[0], it[1]) for it in items[:17]]
@@ -1297,6 +1321,51 @@ end)
 '''
 BAG_ITEM = re.compile(r'"([EB])\|(INVTYPE_\w+)\|(\d+)\|(\d+)\|([^"]*)"')
 BAG_CHAR = re.compile(r'\["([^"\]]+)"\]\s*=\s*\{')
+
+
+WH_LOCALE = {'en': 0, 'uk': 0, 'de': 3, 'it': 9, 'fr': 2, 'zh': 4, 'ru': 7}
+
+
+class ItemNames:
+    """Названия вещей по их номеру. В журнале боя у вещей только номер (item ID, тот же, что в адресе
+    wowhead.com/item=номер). Название берётся из подсказок Wowhead на языке программы и хранится в настройках."""
+
+    def __init__(self, cfg):
+        self.cfg, self.queue, self.busy = cfg, [], False
+
+    def _store(self):
+        return self.cfg.setdefault('item_names', {}).setdefault(str(WH_LOCALE.get(LANG, 0)), {})
+
+    def get(self, iid):
+        n = self._store().get(str(iid))
+        if n is None:
+            self.want(iid)
+        return n or None
+
+    def want(self, iid):
+        if str(iid) in self._store() or iid in self.queue:
+            return
+        self.queue.append(iid)
+        if not self.busy:
+            self.busy = True
+            threading.Thread(target=self._work, daemon=True).start()
+
+    def _work(self):
+        try:
+            while self.queue:
+                iid = self.queue.pop(0)
+                loc = WH_LOCALE.get(LANG, 0)
+                try:
+                    req = urllib.request.Request('https://nether.wowhead.com/tooltip/item/%d?dataEnv=1&locale=%d' % (iid, loc),
+                                                 headers={'User-Agent': 'MPlusCoach/' + VERSION})
+                    with urllib.request.urlopen(req, timeout=8) as r:
+                        name = json.loads(r.read().decode('utf-8')).get('name') or ''
+                except Exception:
+                    name = ''
+                if name:
+                    self._store()[str(iid)] = name
+        finally:
+            self.busy = False
 
 
 UPLOADER_EXE = 'Warcraft Logs Uploader.exe'
@@ -1836,6 +1905,7 @@ class Controller:
         self.dialog = None        # 'dir' или 'file': окно выбора открывает главный поток
         self.err = None
         self.bags = {}
+        self.names = ItemNames(self.cfg)
         self.last_data = time.time()
         self.last_scan = self.last_bags = 0
         self.last_seen = None     # когда страница последний раз спрашивала состояние
@@ -2097,6 +2167,64 @@ class Controller:
             s.append(tr('waiting'))
         return ' · '.join(s), e.cur is not None
 
+    def item_name(self, iid):
+        return self.names.get(iid)
+
+    def archon_rows(self, pl):
+        """Сравнение с тем, что берут сильные игроки этого спека (Archon, ключи +7 и выше)."""
+        prep, rows = pl.prep, []
+        spec = ARCHON['specs'].get(str(pl.spec_id))
+        if not prep or not spec:
+            return rows
+        E, G = ARCHON['enchants'], ARCHON['gems']
+        for slot, effs in sorted(prep['ench_ids'].items()):
+            for eff in effs:
+                info = E.get(str(eff))
+                if not info:
+                    continue
+                name, q, fam = info
+                if q == 1 and any(v[2] == fam and v[1] == 2 for v in E.values()):
+                    rows.append(('minus', tr('ench_low', tr('slot_%d' % slot), name)))
+                top = spec['ench'].get(str(10 if slot == 11 else 16 if slot == 16 else slot))
+                if top:
+                    mine = next((x for x in top if x[0] == fam), None)
+                    pop = mine[1] if mine else 0
+                    if top[0][0] != fam and top[0][1] >= 30 and pop < 10:
+                        rows.append(('minus', tr('ench_rare', tr('slot_%d' % slot), name, pop, top[0][2], top[0][1])))
+        gems = [(slot, g) for slot, gs in prep['gem_ids'].items() for g in gs]
+        epic = [x for x in spec['gem_epic'] if x[1] >= 20]
+        have_epic = any(str(g) in G and G[str(g)][2].endswith('EVERSONG_DIAMOND') for _s, g in gems)
+        sockets = sum(prep['sockets'].values()) or len(gems)
+        if epic and sockets and not have_epic:
+            rows.append(('minus', tr('gem_no_epic', self._gem_name(epic[0][0]), epic[0][1])))
+        top = [x for x in spec['gem'] if x[1] >= 25]
+        for slot, g in gems:
+            info = G.get(str(g))
+            if not info:
+                continue
+            name, q, fam = info
+            if q == 1 and any(v[2] == fam and v[1] == 2 for v in G.values()):
+                rows.append(('minus', tr('gem_low', name)))
+            if not fam.endswith('EVERSONG_DIAMOND') and top and fam not in [x[0] for x in spec['gem']]:
+                rows.append(('muted', tr('gem_rare', name, self._gem_name(top[0][0]), top[0][1])))
+        # гнездо Miasmic Jewelbinder: только на вещах, которые сильные игроки этого спека действительно носят
+        for slot in JEWELBINDER_SLOTS:
+            iid = prep['ids'].get(slot)
+            if not iid or prep['sockets'].get(slot):
+                continue
+            pop = dict((a, b) for a, b in spec['gear'].get(str(slot), ())).get(iid, 0)
+            if pop >= 10:
+                self.names.want(iid)
+                rows.append(('minus', tr('socket_add', tr('slot_%d' % slot), self.item_name(iid) or '#%d' % iid, pop)))
+        return rows
+
+    @staticmethod
+    def _gem_name(fam):
+        for v in ARCHON['gems'].values():
+            if v[2] == fam:
+                return v[0]
+        return fam.title().replace('_', ' ')
+
     def gear_rows(self, pl):
         prep, rows = pl.prep, []
         if prep:
@@ -2104,6 +2232,7 @@ class Controller:
                 rows.append(('minus', tr('gear_ench', ', '.join(tr('slot_%d' % i) for i in prep['ench']))))
             if prep['gems']:
                 rows.append(('minus', tr('gear_gem', ', '.join(tr('slot_%d' % i) for i in prep['gems']))))
+            rows += self.archon_rows(pl)
             if not rows:
                 rows.append(('plus', tr('gear_ok')))
         mine = self.bags.get(pl.name.lower().replace(' ', ''))
@@ -2112,7 +2241,7 @@ class Controller:
         if worn:
             rows.append(('', tr('gear_trinkets', ' · '.join('%s (%d)' % (x[4] or '#%d' % x[2], x[3]) for x in worn))))
         elif prep and prep['trinkets']:
-            rows.append(('', tr('gear_trinkets', ' · '.join('#%d (%d)' % x for x in prep['trinkets']))))
+            rows.append(('', tr('gear_trinkets', ' · '.join('%s (%d)' % (self.item_name(x[0]) or '#%d' % x[0], x[1]) for x in prep['trinkets']))))
         if spare:
             low = min((x[3] for x in worn), default=0)
             better = [x for x in spare if x[3] > low]
@@ -2128,6 +2257,9 @@ class Controller:
         if pl.swaps:
             names = {x[2]: x[4] for x in mine or () if x[4]}
             for sw in pl.swaps[-4:]:
+                for it in (sw[3], sw[4]):
+                    if it[0] and it[0] not in names and self.item_name(it[0]):
+                        names[it[0]] = self.item_name(it[0])
                 rows.append(('', str(Engine.swap_text(sw, names))))
         if not rows:
             rows.append(('muted', tr('gear_none')))
