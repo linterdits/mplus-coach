@@ -199,7 +199,7 @@ The list is extended based on this report. It needs updating every season and af
 
 These rules are built into the code and can't be turned off in the settings:
 
-- during combat the window only shows the status, a timer and enemy forces (how much the current pull adds and the running total, from MDT data); the breakdown and live parse update after the pull;
+- during combat the window only shows the status, a timer and how many of the mobs needed for the key are already dead (percent of 100, from MDT data) and how much the current pull has added; the breakdown and live parse update after the pull;
 - the program doesn't read game client memory, doesn't modify game files and doesn't press anything for you;
 - no sounds or prompts during combat;
 - the addon reads bags only out of combat.

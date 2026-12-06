@@ -365,6 +365,9 @@ STR = {
     'th_ready': ('Було готове у', 'Kick was ready for', 'Unterbrechung bereit bei', 'Interruzione pronta per', 'Interruption prête chez', '打断就绪者', 'Было готово у'),
     'th_forces': ('Сили', 'Forces', 'Kräfte', 'Forze', 'Forces', '进度', 'Силы'),
     'combat_forces': ('Сили ворога: %s за пул · всього %s', 'Enemy forces: %s this pull · %s total', 'Feindliche Kräfte: %s in diesem Pull · %s gesamt', 'Forze nemiche: %s in questo pull · %s in totale', 'Forces ennemies : %s ce pull · %s au total', '敌方进度：本波 %s · 总计 %s', 'Силы врага: %s за пулл · всего %s'),
+    'cf_label': ('Моби, потрібні для ключа', 'Mobs needed for the key', 'Für den Schlüssel nötige Gegner', 'Mob necessari per la chiave', 'Monstres requis pour la clé', '钥石所需小怪', 'Мобы, нужные для ключа'),
+    'cf_of': ('зі 100%', 'of 100%', 'von 100%', 'su 100%', 'sur 100%', '/ 100%', 'из 100%'),
+    'cf_pull': ('Цей пул уже додав', 'This pull has added', 'Dieser Pull hat beigetragen', 'Questo pull ha aggiunto', 'Ce pull a ajouté', '本波已贡献', 'Этот пулл уже добавил'),
     'sum_pull_why': ('З чого складається підсумок', 'What the total is made of', 'Woraus sich die Summe ergibt', 'Da cosa è composto il totale', 'De quoi se compose le total', '合计由什么组成', 'Из чего складывается итог'),
     'sum_pull_total': ('Підсумок пулу', 'Pull total', 'Pull-Summe', 'Totale del pull', 'Total du pull', '本波合计', 'Итог пулла'),
     'sum_pulls_t': ('Пули', 'Pulls', 'Pulls', 'Pull', 'Pulls', '各波', 'Пуллы'),
@@ -2126,7 +2129,13 @@ details small{display:block}
 .scat-l{font-size:13px;color:#D6CEE8;line-height:1.5}
 .smid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .spanel{background:rgba(var(--panel),.72);backdrop-filter:blur(10px);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.cforces{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);font-size:15px;font-weight:600;letter-spacing:.2px}
+.cforces{align-self:stretch;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:10px;text-align:left}
+.cf-head{display:flex;align-items:baseline;gap:12px}.cf-label{flex:1;font-size:13px;color:#D6CEE8;letter-spacing:.3px}
+.cf-foot{display:flex;align-items:center;gap:8px;font-size:13px;color:#D6CEE8}.cf-foot b{color:#B8E3F2;font-size:15px}.cf-dot{width:10px;height:10px;border-radius:3px;background:#B8E3F2;box-shadow:0 0 6px rgba(184,227,242,.8)}.cf-total small{font-size:13px;font-weight:400;color:#D6CEE8}
+.cf-total{font-size:22px;font-weight:700;color:#F4F0FB}.cf-total.full{color:#BFE8C8}
+.cf-bar{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.cf-bar i{position:absolute;top:0;bottom:0;border-radius:4px}.cf-done{left:0;background:linear-gradient(90deg,#9C86C9,#D8C2F5)}
+.cf-now{background:#B8E3F2;box-shadow:0 0 8px rgba(184,227,242,.8)}
 .swhy{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}.swhy .srow{grid-template-columns:1fr auto}.smap{flex:999 1 560px}.sfeed{flex:1 1 340px}
 .smapbox{position:relative;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.22)}
 .smapbox img{display:block;width:100%}
@@ -2261,7 +2270,9 @@ function render(s) {
     + (s.up.status ? '<small style="padding:2px 10px;opacity:.75">' + esc(s.up.status) + '</small>' : '') + '</div>';
   if (s.update) h += '<div class="panel" style="flex-direction:row;align-items:center;justify-content:space-between;padding:8px 12px"><small>' + esc(s.update.text) + '</small><button class="glass btn" data-a="do=update">' + esc(s.t.upd_get) + '</button></div>';
   if (s.combat) {
-    h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small>' + (s.forces ? '<div class="cforces">' + esc(s.forces) + '</div>' : '') + '</div>';
+    h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small>' + (s.forces ? '<div class="cforces"><div class="cf-head"><span class="cf-label">' + esc(s.t.cf_label) + '</span><span class="cf-total' + (s.forces.frac >= 1 ? ' full' : '') + '">' + esc(s.forces.total) + ' <small>' + esc(s.t.cf_of) + '</small></span></div>'
+      + '<div class="cf-bar"><i class="cf-done" style="width:' + (s.forces.done * 100) + '%"></i><i class="cf-now" style="left:' + (s.forces.done * 100) + '%;width:' + ((s.forces.frac - s.forces.done) * 100) + '%"></i></div>'
+      + '<div class="cf-foot"><span class="cf-dot"></span>' + esc(s.t.cf_pull) + ' <b>' + esc(s.forces.pull) + '</b></div></div>' : '') + '</div>';
   } else if (!s.pull) {
     h += '<div class="empty">' + esc(s.t.first) + '</div>';
   } else if (s.show_sum && s.summary) {
@@ -2390,7 +2401,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pull_why', 'sum_kicks_t', 'th_cast', 'th_kicked', 'th_passed', 'th_ready', 'th_forces', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pull_why', 'cf_label', 'cf_of', 'cf_pull', 'sum_kicks_t', 'th_cast', 'th_kicked', 'th_passed', 'th_ready', 'th_forces', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -2931,7 +2942,8 @@ class Controller:
                 now = forces_pct(cm, e.cur.kills) if e.cur is not None else None
                 if now is not None:
                     done = sum(forces_pct(cm, q.kills) or 0 for q in e.pulls)
-                    out['forces'] = tr('combat_forces', pct_s(now, True), pct_s(min(100.0, done + now)))
+                    tot = min(100.0, done + now)
+                    out['forces'] = {'pull': pct_s(now, True), 'total': pct_s(tot), 'frac': round(tot / 100, 4), 'done': round(min(100.0, done) / 100, 4)}
                 return out
             if not e.pulls:
                 return out
