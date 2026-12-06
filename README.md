@@ -28,7 +28,7 @@ To run from source instead:
 2. Download this repository: green **Code** button → **Download ZIP**, then unzip it into any folder.
 3. Double-click `mplus_coach.py` to start it.
 
-Either way, open **Game Menu → Options → Game → System → Network** (or type “advanced” in the options search) in the game and turn on **Advanced Combat Logging**. Without it the program can't see health, positions or gear.
+Either way, open **Esc → Options → Game tab → System → Network** (or type “advanced” in the options search) in the game and turn on **Advanced Combat Logging**. Without it the program can't see health, positions or gear.
 
 ## First launch
 
