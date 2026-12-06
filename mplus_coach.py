@@ -976,6 +976,9 @@ class Engine:
             self.active.add(f[1])
             self.version += 1
         elif ev == 'ENCOUNTER_START':
+            # треш, который танк дотащил до босса, остаётся отдельным пуллом, а босс начинает свой
+            if self.cur is not None and not self.cur.boss:
+                self._finalize(t)
             cur = self._touch(t)
             cur.boss, cur.name = True, f[2]
         elif ev == 'ENCOUNTER_END':
