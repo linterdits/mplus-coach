@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""M+ Coach v0.21 — живой разбор пуллов по файлу WoWCombatLog.
+"""M+ Coach v0.22 — живой разбор пуллов по файлу WoWCombatLog.
 
 Запуск:  python mplus_coach.py            окно поверх игры, читает свежий лог
          python mplus_coach.py --no-window --port 8765   только локальная страница, без окна
@@ -290,6 +290,18 @@ STR = {
     'c_mit': ('активний захист танка не був активний', 'the tank’s active mitigation was down', 'die aktive Schadensminderung des Tanks war nicht aktiv', 'la mitigazione attiva del tank non era attiva', 'la mitigation active du tank n’était pas active', '坦克的主动减伤不在身上', 'активная защита танка не была активна'),
     'c_heal': ('не було лікування %d с', 'no healing received for %d s', '%d s lang keine Heilung erhalten', 'nessuna cura ricevuta per %d s', 'aucun soin reçu pendant %d s', '%d 秒没有受到治疗', 'не было лечения %d с'),
     'c_burst': ('велика шкода за короткий час: %s за %d с', 'heavy damage in a short time: %s in %d s', 'hoher Schaden in kurzer Zeit: %s in %d s', 'danno elevato in poco tempo: %s in %d s', 'gros dégâts en peu de temps : %s en %d s', '短时间内承受大量伤害：%s（%d 秒内）', 'большой урон за короткое время: %s за %d с'),
+    'wcl_title': ('Лог Warcraft Logs', 'Warcraft Logs parse', 'Warcraft-Logs-Parse', 'Parse di Warcraft Logs', 'Parse Warcraft Logs', 'Warcraft Logs 评分', 'Лог Warcraft Logs'),
+    'wcl_forecast': ('прогноз %d', 'forecast %d', 'Prognose %d', 'previsione %d', 'prévision %d', '预测 %d', 'прогноз %d'),
+    'wcl_wait': ('з’явиться після завантаження звіту', 'appears after the report is uploaded', 'erscheint nach dem Hochladen des Berichts', 'appare dopo il caricamento del report', 'apparaît après l’envoi du rapport', '上传报告后显示', 'появится после загрузки отчёта'),
+    'wcl_setup': ('додай ключ API у меню ⋯', 'add an API key in the ⋯ menu', 'API-Schlüssel im Menü ⋯ eintragen', 'aggiungi una chiave API nel menu ⋯', 'ajoute une clé API dans le menu ⋯', '在 ⋯ 菜单中添加 API 密钥', 'добавь ключ API в меню ⋯'),
+    'wcl_noreport': ('свіжого звіту не знайдено', 'no fresh report found', 'kein aktueller Bericht gefunden', 'nessun report recente trovato', 'aucun rapport récent trouvé', '未找到最新报告', 'свежий отчёт не найден'),
+    'wcl_err': ('помилка Warcraft Logs: %s', 'Warcraft Logs error: %s', 'Warcraft-Logs-Fehler: %s', 'errore di Warcraft Logs: %s', 'erreur Warcraft Logs : %s', 'Warcraft Logs 错误：%s', 'ошибка Warcraft Logs: %s'),
+    'wcl_open': ('Відкрити у Warcraft Logs', 'Open in Warcraft Logs', 'In Warcraft Logs öffnen', 'Apri in Warcraft Logs', 'Ouvrir dans Warcraft Logs', '在 Warcraft Logs 中打开', 'Открыть в Warcraft Logs'),
+    'wa_open': ('Відкрити у WoWAnalyzer', 'Open in WoWAnalyzer', 'In WoWAnalyzer öffnen', 'Apri in WoWAnalyzer', 'Ouvrir dans WoWAnalyzer', '在 WoWAnalyzer 中打开', 'Открыть в WoWAnalyzer'),
+    'wcl_id': ('Warcraft Logs: Client ID', 'Warcraft Logs: Client ID', 'Warcraft Logs: Client ID', 'Warcraft Logs: Client ID', 'Warcraft Logs : Client ID', 'Warcraft Logs：Client ID', 'Warcraft Logs: Client ID'),
+    'wcl_secret': ('Warcraft Logs: Client Secret', 'Warcraft Logs: Client Secret', 'Warcraft Logs: Client Secret', 'Warcraft Logs: Client Secret', 'Warcraft Logs : Client Secret', 'Warcraft Logs：Client Secret', 'Warcraft Logs: Client Secret'),
+    'wcl_region': ('Регіон', 'Region', 'Region', 'Regione', 'Région', '地区', 'Регион'),
+    'wcl_save': ('Зберегти ключ', 'Save key', 'Schlüssel speichern', 'Salva chiave', 'Enregistrer la clé', '保存密钥', 'Сохранить ключ'),
     'read_err': ('Помилка читання: %s', 'Read error: %s', 'Lesefehler: %s', 'Errore di lettura: %s', 'Erreur de lecture : %s', '读取错误：%s', 'Ошибка чтения: %s'),
 }
 # Названия классов и спеков. Для английского, немецкого, итальянского, французского и китайского взяты по памяти
@@ -1110,6 +1122,117 @@ def read_bags(logs_dir):
     return out
 
 
+# ---------- Warcraft Logs ----------
+# Связь с настоящим логом: программа берёт перцентили из публичного API Warcraft Logs (v2, OAuth client credentials).
+# Нужен свой клиент: warcraftlogs.com → API Clients → Create Client, затем Client ID и Client Secret в меню программы.
+# Отчёт должен быть загружен на Warcraft Logs (их программа загрузки, лучше с живой загрузкой) и быть публичным.
+WCL_TOKEN = 'https://www.warcraftlogs.com/oauth/token'
+WCL_API = 'https://www.warcraftlogs.com/api/v2/client'
+Q_REPORTS = 'query($n:String,$s:String,$r:String){characterData{character(name:$n,serverSlug:$s,serverRegion:$r){recentReports(limit:5){data{code startTime endTime}}}}}'
+Q_RANKS = 'query($c:String){reportData{report(code:$c){fights{id encounterID keystoneLevel name} dps:rankings(playerMetric:dps) hps:rankings(playerMetric:hps)}}}'
+
+
+def server_slug(realm):
+    out = re.sub(r"[\'`’]", '', realm.strip().lower())
+    return re.sub(r'[^a-z0-9а-яё]+', '-', out).strip('-')
+
+
+def wcl_parse_rankings(data):
+    """Достаёт из ответа rankings перцентили по именам: {имя: (перцентиль, ID боя)}. Берёт лучший бой ключа."""
+    out = {}
+    for blob in (data.get('dps'), data.get('hps')):
+        items = (blob or {}).get('data') or []
+        for it in items:
+            fid = it.get('fightID')
+            roles = it.get('roles') or {}
+            for role in roles.values():
+                for ch in (role or {}).get('characters') or []:
+                    name, pct = ch.get('name'), ch.get('rankPercent')
+                    if name is None or pct is None:
+                        continue
+                    if name not in out or pct > out[name][0]:
+                        out[name] = (round(pct), fid)
+    return out
+
+
+class WCL:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.token, self.token_until = None, 0
+        self.result = {}         # имя -> (перцентиль, ID боя)
+        self.code = None
+        self.status = ''
+        self.busy = False
+        self.last_try = 0
+
+    def ready(self):
+        return bool(self.cfg.get('wcl_id') and self.cfg.get('wcl_secret'))
+
+    def _post(self, url, data, headers):
+        import urllib.request
+        req = urllib.request.Request(url, data=data, headers=headers)
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read().decode('utf-8'))
+
+    def _token(self):
+        import base64
+        if self.token and time.time() < self.token_until - 60:
+            return self.token
+        auth = base64.b64encode(('%s:%s' % (self.cfg['wcl_id'], self.cfg['wcl_secret'])).encode()).decode()
+        r = self._post(WCL_TOKEN, b'grant_type=client_credentials', {'Authorization': 'Basic ' + auth, 'Content-Type': 'application/x-www-form-urlencoded'})
+        self.token, self.token_until = r['access_token'], time.time() + float(r.get('expires_in', 3600))
+        return self.token
+
+    def _q(self, query, variables):
+        body = json.dumps({'query': query, 'variables': variables}).encode('utf-8')
+        r = self._post(WCL_API, body, {'Authorization': 'Bearer ' + self._token(), 'Content-Type': 'application/json'})
+        if r.get('errors'):
+            raise RuntimeError(r['errors'][0].get('message', 'GraphQL error'))
+        return r['data']
+
+    def fetch(self, me_name, since_epoch):
+        """Ищет свежий отчёт персонажа и забирает перцентили. Выполняется в фоновом потоке."""
+        if self.busy or not self.ready() or not me_name:
+            return
+        self.busy, self.last_try = True, time.time()
+
+        def work():
+            try:
+                name, _, realm = me_name.partition('-')
+                region = self.cfg.get('wcl_region', 'eu')
+                d = self._q(Q_REPORTS, {'n': name, 's': server_slug(realm or self.cfg.get('wcl_realm', '')), 'r': region})
+                ch = (d.get('characterData') or {}).get('character')
+                reps = ((ch or {}).get('recentReports') or {}).get('data') or []
+                reps = [x for x in reps if x.get('endTime', 0) / 1000 >= since_epoch - 600]
+                if not reps:
+                    self.status = 'wcl_noreport'
+                    return
+                code = max(reps, key=lambda x: x.get('endTime', 0))['code']
+                rep_ = (self._q(Q_RANKS, {'c': code}).get('reportData') or {}).get('report') or {}
+                res = wcl_parse_rankings(rep_)
+                self.code, self.result = code, res
+                self.status = 'wcl_ok' if res else 'wcl_pending'
+            except Exception as ex:   # сеть, неверный ключ, закрытый отчёт
+                self.status = 'wcl_err:%s' % str(ex)[:80]
+            finally:
+                self.busy = False
+        threading.Thread(target=work, daemon=True).start()
+
+
+def wcl_predict(calib, spec, dps):
+    """Прогноз перцентиля Warcraft Logs по урону или лечению в секунду: по прошлым ключам этого спека."""
+    pts = sorted((d, p) for sp, d, p in calib if sp == spec and d > 0)
+    if len(pts) < 3 or dps <= 0:
+        return None
+    if dps <= pts[0][0]:
+        return max(0, round(pts[0][1] * dps / pts[0][0]))
+    for (d0, p0), (d1, p1) in zip(pts, pts[1:]):
+        if d0 <= dps <= d1:
+            return round(p0 + (p1 - p0) * (dps - d0) / max(1e-9, d1 - d0))
+    return min(99, round(pts[-1][1]))
+
+
+
 # ---------- окно ----------
 # Окно — это страница по утверждённому макету. Программа отдаёт её с локального адреса
 # и открывает в отдельном окне без вкладок (Microsoft Edge в режиме приложения), поверх игры.
@@ -1164,6 +1287,11 @@ details summary::before{content:'\25B8';color:#D6CEE8}
 details[open] summary::before{content:'\25BE'}
 details>div,details>small{margin-top:8px}
 details small{display:block}
+.wcl .wclv{font-size:26px;font-weight:800}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.lnk .dot{width:8px;height:8px;border-radius:50%;margin-right:8px;flex:none}
+.lnk{flex:1;min-height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;text-decoration:none;padding:0 10px}
+.menu input[type=text],.menu input[type=password]{font:inherit;font-size:12px;color:#F4F0FB;background:rgba(255,255,255,.1);border:0;border-radius:8px;padding:6px 8px;width:130px}
 .bottom{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .scoreline{display:flex;justify-content:space-between;font-size:12px;color:#D6CEE8}.scoreline b{color:#F4F0FB}
 .bar{height:6px;background:rgba(255,255,255,.14);border-radius:3px}.bar div{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.22) 0%,var(--accent) 72%,#fff 100%);transition:width .4s}
@@ -1186,6 +1314,8 @@ const cls = n => n < 0 ? 'minus' : n > 0 ? 'plus' : 'muted';
 const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '+') + Math.abs(n);
 let menuOpen = false, last = '';
 const badIcons = new Set();
+// Цвета перцентилей как на Warcraft Logs: серый, зелёный, синий, фиолетовый, оранжевый, розовый, золотой.
+const wclColor = v => v >= 100 ? '#e5cc80' : v >= 99 ? '#e268a8' : v >= 95 ? '#ff8000' : v >= 75 ? '#a335ee' : v >= 50 ? '#0070ff' : v >= 25 ? '#1eff00' : '#9d9d9d';
 const openDeaths = new Set();
 document.addEventListener('toggle', e => { const id = e.target.dataset && e.target.dataset.d; if (id) { e.target.open ? openDeaths.add(id) : openDeaths.delete(id); } }, true);
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -1229,7 +1359,11 @@ function render(s) {
     + '<label>' + esc(s.t.th_bg) + '<input type="color" data-th="bg" value="' + s.theme.bg + '"></label>'
     + '<label>' + esc(s.t.th_btn) + '<input type="color" data-th="btn" value="' + s.theme.btn + '"></label>'
     + '<label>' + esc(s.t.th_font) + '<select data-th="font">' + s.fonts.map(f => '<option' + (f === s.theme.font ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></label>'
-    + '<button data-a="do=theme_reset">' + esc(s.t.th_reset) + '</button></div>';
+    + '<button data-a="do=theme_reset">' + esc(s.t.th_reset) + '</button><hr>'
+    + '<label>' + esc(s.t.wcl_id) + '<input type="text" id="wid" value="' + esc(s.wcl_cfg.id) + '"></label>'
+    + '<label>' + esc(s.t.wcl_secret) + '<input type="password" id="wsec" placeholder="' + (s.wcl_cfg.has_secret ? '••••••' : '') + '"></label>'
+    + '<label>' + esc(s.t.wcl_region) + '<select id="wreg">' + ['eu', 'us', 'kr', 'tw', 'cn'].map(r => '<option' + (r === s.wcl_cfg.region ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></label>'
+    + '<button data-w="1">' + esc(s.t.wcl_save) + '</button></div>';
   if (s.combat) {
     h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small></div>';
   } else if (!s.pull) {
@@ -1255,6 +1389,10 @@ function render(s) {
         h += '<div class="panel"><h2 class="' + blk.cls + '">' + esc(blk.title) + '</h2>' + blk.items.map(x => '<div class="row"><span>' + esc(x[0]) + '</span><b class="' + blk.cls + '">' + sign(x[1]) + '</b></div>').join('') + '</div>';
       h += '<div class="panel"><small>' + esc(s.t.tip_title) + '</small><div class="row"><span>' + esc(p.tip) + '</span></div></div>';
     }
+    const w = p.wcl;
+    h += '<div class="panel wcl"><div class="row"><span><b>' + esc(s.t.wcl_title) + '</b>' + (w.note ? '<br><small>' + esc(w.note) + '</small>' : '') + '</span>'
+      + (w.value !== null ? '<b class="wclv" style="color:' + wclColor(w.value) + '">' + w.value + '</b>' : '') + '</div>'
+      + (w.links.length ? '<div class="links">' + w.links.map((l, i) => '<a class="glass lnk" title="' + esc(l[0]) + '" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('') + '</div>' : '') + '</div>';
     h += '<div class="bottom"><div class="scoreline"><span>' + esc(s.t.key_score) + '</span><b>' + esc(p.score_text) + '</b></div><div class="bar"><div style="width:' + p.score + '%"></div></div>'
       + '<button class="glass btn" data-a="do=feed">' + esc(s.show_feed ? s.t.btn_back : s.t.btn_feed) + '</button></div>';
   }
@@ -1270,6 +1408,11 @@ document.addEventListener('input', e => {
   themeTimer = setTimeout(() => fetch(q).then(r => r.json()).then(s => applyTheme(s.theme)), 60);
 });
 document.addEventListener('click', e => {
+  const wb = e.target.closest('[data-w]');
+  if (wb) {
+    const q = new URLSearchParams({do: 'wcl', wcl_id: document.getElementById('wid').value, wcl_secret: document.getElementById('wsec').value, wcl_region: document.getElementById('wreg').value});
+    menuOpen = false; last = ''; call('/a?' + q.toString()); return;
+  }
   if (e.target.closest('.menu') && !e.target.closest('[data-a]')) return;   // выбор цвета и шрифта не закрывает меню
   if (e.target.closest('details')) return;                                  // раскрытие разбора смерти страницу не перерисовывает
   const m = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
@@ -1292,7 +1435,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('d_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back')
 
 
 class Controller:
@@ -1313,6 +1456,8 @@ class Controller:
         self.last_scan = self.last_bags = 0
         self.last_seen = None     # когда страница последний раз спрашивала состояние
         self.key_seq = 0
+        self.wcl = WCL(self.cfg)
+        self.wcl_key = None
         self.set_lang(self.cfg.get('lang') or system_lang())
         self.open_live()
 
@@ -1386,9 +1531,45 @@ class Controller:
                     self.engine.idle()
                 if self.engine.key_seq != self.key_seq:      # новый ключ или перезапуск: показываем последний пулл
                     self.key_seq, self.sel_pull, self.show_feed = self.engine.key_seq, None, False
+                    self.wcl.result, self.wcl.code, self.wcl.status = {}, None, ''
+                self._wcl_tick(now)
                 self.err = None
             except Exception as e:  # окно должно жить, даже если строка лога неожиданная
                 self.err = tr('read_err', e)
+
+    def _wcl_tick(self, now):
+        """Ключ закончился: раз в минуту, до 20 минут, спрашиваем Warcraft Logs, пока не придут перцентили."""
+        e, k = self.engine, self.engine.key
+        if not (k and k['t1'] and self.wcl.ready() and e.me in e.players) or self.wcl.result:
+            return
+        if self.wcl_key != (k['name'], k['t0']):
+            self.wcl_key, self.wcl_started = (k['name'], k['t0']), now
+        if now - self.wcl_started > 1200 or now - self.wcl.last_try < 60:
+            return
+        self.wcl.fetch(e.players[e.me].name, self.wcl_started - (k['t1'] - k['t0']) - 300)
+
+    def _wcl_store(self):
+        """Пары «урон в секунду → перцентиль WCL» по спекам: из них строится прогноз лога во время следующих ключей."""
+        e = self.engine
+        if not self.wcl.result or getattr(self, '_stored_for', None) == self.wcl.code:
+            return
+        self._stored_for = self.wcl.code
+        calib = self.cfg.setdefault('wcl_calib', [])
+        for g, pl in e.players.items():
+            r = self.wcl.result.get(pl.short)
+            if r and pl.spec_id and g in e.active:
+                dps = self._key_rate(g, pl)
+                if dps:
+                    calib.append([pl.spec_id, round(dps), r[0]])
+        self.cfg['wcl_calib'] = calib[-600:]
+        save_cfg(self.cfg)
+
+    def _key_rate(self, g, pl):
+        e = self.engine
+        heal = pl.role == H
+        tot = sum((p.stats[g].heal if heal else p.stats[g].dmg) for p in e.pulls if g in p.stats)
+        dur = sum(p.dur for p in e.pulls if g in p.stats)
+        return tot / dur if dur > 5 else 0
 
     def action(self, q):
         do = q.get('do', [''])[0]
@@ -1418,6 +1599,14 @@ class Controller:
                 save_cfg(self.cfg)
             elif do == 'theme_reset':
                 self.cfg['theme'] = dict(THEME)
+                save_cfg(self.cfg)
+            elif do == 'wcl':
+                for k in ('wcl_id', 'wcl_secret', 'wcl_region'):
+                    v = q.get(k, [''])[0].strip()
+                    if v:
+                        self.cfg[k] = v
+                self.wcl.token = None
+                self.wcl.last_try = 0
                 save_cfg(self.cfg)
             elif do in ('dir', 'file'):
                 self.dialog = do
@@ -1471,12 +1660,38 @@ class Controller:
             rows.append(('muted', tr('gear_none')))
         return rows
 
+    def _wcl_view(self, pl):
+        w = self.wcl
+        self._wcl_store()
+        out = {'value': None, 'note': '', 'links': []}
+        r = w.result.get(pl.short)
+        if r:
+            out['value'] = r[0]
+            out['links'] = [(tr('wcl_open'), 'https://www.warcraftlogs.com/reports/%s#fight=%s' % (w.code, r[1] or 'last')),
+                            (tr('wa_open'), 'https://wowanalyzer.com/report/%s/%s' % (w.code, r[1] or ''))]
+            return out
+        guess = wcl_predict(self.cfg.get('wcl_calib', []), pl.spec_id, self._key_rate(pl.guid, pl))
+        if not w.ready():
+            out['note'] = tr('wcl_setup')
+        elif w.status.startswith('wcl_err:'):
+            out['note'] = tr('wcl_err', w.status[8:])
+        elif w.status == 'wcl_noreport':
+            out['note'] = tr('wcl_noreport')
+        else:
+            out['note'] = tr('wcl_wait')
+        if guess is not None:
+            out['note'] = tr('wcl_forecast', guess) + ' · ' + out['note']
+        if w.code:
+            out['links'] = [(tr('wcl_open'), 'https://www.warcraftlogs.com/reports/%s' % w.code), (tr('wa_open'), 'https://wowanalyzer.com/report/%s' % w.code)]
+        return out
+
     def state(self):
         with self.lock:
             self.last_seen = time.time()
             e = self.engine
             st, fighting = self.status()
-            out = {'theme': dict(THEME, **self.cfg.get('theme', {})), 'fonts': FONTS, 'lang': LANG, 'langs': list(zip(LANGS, LANG_NAMES)), 't': {k: tr(k) for k in STATIC_KEYS},
+            out = {'wcl_cfg': {'id': self.cfg.get('wcl_id', ''), 'has_secret': bool(self.cfg.get('wcl_secret')), 'region': self.cfg.get('wcl_region', 'eu')},
+                   'theme': dict(THEME, **self.cfg.get('theme', {})), 'fonts': FONTS, 'lang': LANG, 'langs': list(zip(LANGS, LANG_NAMES)), 't': {k: tr(k) for k in STATIC_KEYS},
                    'status': st, 'fighting': fighting, 'show_feed': self.show_feed, 'pull': None, 'roster': []}
             if fighting:
                 # Безопасный режим: пока идёт бой, окно получает только статус и таймер.
@@ -1518,6 +1733,7 @@ class Controller:
                             'group': [(e.players[x].short, ', '.join('%s %s' % (nm, clock(tt - p.t0)) for tt, nm in casts) or tr('d_nothing'), bool(casts))
                                       for x, casts in sorted(d['group'].items(), key=lambda kv: (kv[0] != d['g'], e.players[kv[0]].short))]}
                            for k, d in enumerate(p.deaths)],
+                'wcl': self._wcl_view(pl),
                 'score': score or 0, 'score_text': '—' if score is None else tr('of100', score),
             }
             return out
