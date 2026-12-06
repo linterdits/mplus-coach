@@ -346,6 +346,26 @@ STR = {
     'sum_gear_t': ('Екіпірування', 'Gear', 'Ausrüstung', 'Equipaggiamento', 'Équipement', '装备', 'Экипировка'),
     'sum_back2': ('До пулів', 'Back to pulls', 'Zurück zu den Pulls', 'Torna ai pull', 'Retour aux pulls', '返回各波', 'К пуллам'),
     'sum_legend': ('Коло: треш · Квадрат: бос · Блакитний: пул у плюс · Рожевий: пул у мінус · Пунктир: шлях групи · Світіння: відкритий пул', 'Circle: trash · Square: boss · Blue: pull in plus · Pink: pull in minus · Dashed: group path · Glow: open pull', 'Kreis: Trash · Quadrat: Boss · Blau: Pull im Plus · Rosa: Pull im Minus · Gestrichelt: Gruppenweg · Leuchten: offener Pull', 'Cerchio: trash · Quadrato: boss · Blu: pull in positivo · Rosa: pull in negativo · Tratteggio: percorso · Bagliore: pull aperto', 'Cercle : trash · Carré : boss · Bleu : pull positif · Rose : pull négatif · Pointillés : trajet · Halo : pull ouvert', '圆：小怪 · 方：首领 · 蓝：加分波 · 粉：扣分波 · 虚线：路线 · 发光：当前波', 'Круг: треш · Квадрат: босс · Голубой: пулл в плюс · Розовый: пулл в минус · Пунктир: путь группы · Свечение: открытый пулл'),
+    'x_what': ('Що це', 'What it is', 'Was es ist', 'Cos’è', 'Ce que c’est', '这是什么', 'Что это'),
+    'x_how': ('Як працює', 'How it works', 'Wie es funktioniert', 'Come funziona', 'Comment ça marche', '如何运作', 'Как работает'),
+    'x_do': ('Що треба було зробити', 'What should have happened', 'Was zu tun war', 'Cosa andava fatto', 'Ce qu’il fallait faire', '应该怎么做', 'Что нужно было сделать'),
+    'x_tools': ('Чим міг %s', 'What %s had for it', 'Was %s dafür hatte', 'Cosa aveva %s', 'Ce que %s avait', '%s 可以用什么', 'Чем мог %s'),
+    'x_tal': ('Твій талант', 'Your talent', 'Dein Talent', 'Il tuo talento', 'Ton talent', '你的天赋', 'Твой талант'),
+    'x_gave': ('Що це дало в ключі', 'What it did in this key', 'Was es in diesem Schlüssel brachte', 'Cosa ha dato in questa chiave', 'Ce que ça a donné dans cette clé', '在本次钥石中的作用', 'Что это дало в ключе'),
+    'x_alt': ('Якби талант був інший', 'If the talent were different', 'Wenn das Talent anders wäre', 'Se il talento fosse diverso', 'Si le talent était différent', '如果换个天赋', 'Если бы талант был другой'),
+    'x_do_kick': ('Цей каст треба збивати. Якщо переривання готове, тисни його, щойно ворог почав каст.', 'This cast should be interrupted. If your interrupt is ready, press it as soon as the enemy starts casting.', 'Dieser Zauber sollte unterbrochen werden. Ist deine Unterbrechung bereit, drück sie, sobald der Gegner zaubert.', 'Questo lancio va interrotto. Se l’interruzione è pronta, usala appena il nemico inizia.', 'Ce sort doit être interrompu. Si ton interruption est prête, utilise-la dès que l’ennemi commence.', '这个读条需要打断。打断就绪时，敌人一读条就按。', 'Этот каст нужно сбивать. Если прерывание готово, жми его, как только враг начал каст.'),
+    'x_do_avoid': ('Від цього ухиляються: вийди з зони або відійди до того, як удар прийде.', 'This is avoidable: step out of the area or move away before it lands.', 'Das ist vermeidbar: Verlass die Zone oder geh weg, bevor es trifft.', 'È evitabile: esci dall’area o spostati prima che colpisca.', 'C’est évitable : sors de la zone ou éloigne-toi avant l’impact.', '这是可躲避的：在命中前离开区域。', 'От этого уклоняются: выйди из зоны или отойди до того, как удар придёт.'),
+    'x_do_cc': ('Цю здібність зупиняють контролем: оглушення, страх, відкидання.', 'This ability is stopped with crowd control: stun, fear, knockback.', 'Diese Fähigkeit stoppt man mit Kontrolle: Betäubung, Furcht, Rückstoß.', 'Questa abilità si ferma con il controllo: stordimento, paura, respinta.', 'Cette capacité s’arrête avec un contrôle : étourdissement, peur, repoussement.', '这个技能要用控制打断：昏迷、恐惧、击退。', 'Эту способность останавливают контролем: оглушение, страх, отбрасывание.'),
+    'x_good': ('Так і треба.', 'That’s exactly right.', 'Genau richtig.', 'Esattamente così.', 'C’est exactement ça.', '做得对。', 'Так и надо.'),
+    'x_used': ('Натиснуто за ключ: %d. Було готове до %d смертей із %d.', 'Pressed %d times in the key. It was ready for %d of %d deaths.', '%d Mal im Schlüssel gedrückt. Bei %d von %d Toden war es bereit.', 'Premuto %d volte nella chiave. Era pronto per %d morti su %d.', 'Utilisé %d fois dans la clé. Il était prêt pour %d morts sur %d.', '本次钥石按了 %d 次。%d 次死亡中有 %d 次它是就绪的。', 'Нажато за ключ: %d. Было готово к %d смертям из %d.'),
+    'x_used2': ('Натиснуто за ключ: %d.', 'Pressed %d times in the key.', '%d Mal im Schlüssel gedrückt.', 'Premuto %d volte nella chiave.', 'Utilisé %d fois dans la clé.', '本次钥石按了 %d 次。', 'Нажато за ключ: %d.'),
+    'x_loading': ('Завантажую опис з Wowhead…', 'Loading the description from Wowhead…', 'Beschreibung wird von Wowhead geladen…', 'Carico la descrizione da Wowhead…', 'Chargement de la description depuis Wowhead…', '正在从 Wowhead 加载说明…', 'Загружаю описание с Wowhead…'),
+    'x_nodesc': ('Опис недоступний: немає зв’язку з Wowhead.', 'Description unavailable: no connection to Wowhead.', 'Beschreibung nicht verfügbar: keine Verbindung zu Wowhead.', 'Descrizione non disponibile: nessuna connessione a Wowhead.', 'Description indisponible : pas de connexion à Wowhead.', '无法获取说明：无法连接 Wowhead。', 'Описание недоступно: нет связи с Wowhead.'),
+    'x_notal': ('Серед взятих талантів пов’язаних не знайшлося.', 'No related talents among the ones taken.', 'Keine passenden Talente unter den gewählten.', 'Nessun talento collegato tra quelli scelti.', 'Aucun talent lié parmi ceux choisis.', '已选天赋中没有相关天赋。', 'Среди взятых талантов связанных не нашлось.'),
+    'x_choice': ('Замість «%s» у цьому вузлі можна взяти «%s»: %s', 'Instead of “%s” this node offers “%s”: %s', 'Statt „%s“ bietet dieser Knoten „%s“: %s', 'Invece di «%s» questo nodo offre «%s»: %s', 'À la place de « %s », ce nœud propose « %s » : %s', '这个节点可以用「%s」换成「%s」：%s', 'Вместо «%s» в этом узле можно взять «%s»: %s'),
+    'x_nochoice': ('У цьому вузлі немає вибору між талантами.', 'This node has no talent choice.', 'Dieser Knoten bietet keine Wahl.', 'Questo nodo non offre scelta.', 'Ce nœud n’offre pas de choix.', '这个节点没有可选天赋。', 'В этом узле нет выбора между талантами.'),
+    'x_kick': ('%s, відкат %d с', '%s, %d s cooldown', '%s, %d s Abklingzeit', '%s, ricarica %d s', '%s, recharge %d s', '%s，冷却 %d 秒', '%s, откат %d с'),
+    'x_none': ('У цьому ключі такого не помічено.', 'Nothing like that was seen in this key.', 'In diesem Schlüssel nicht gesehen.', 'Niente del genere in questa chiave.', 'Rien de tel dans cette clé.', '本次钥石中没有发现。', 'В этом ключе такого не замечено.'),
     'btn_feed': ('Детальна стрічка пулу', 'Detailed pull feed', 'Detaillierter Pull-Verlauf', 'Registro dettagliato del pull', 'Journal détaillé du pull', '查看本波详细记录', 'Подробная лента пулла'),
     'btn_back': ('До підсумків пулу', 'Back to pull summary', 'Zur Pull-Übersicht', 'Torna al riepilogo del pull', 'Retour au résumé du pull', '返回本波总结', 'К итогам пулла'),
     'm_dir': ('Папка логів…', 'Logs folder…', 'Log-Ordner…', 'Cartella dei log…', 'Dossier des journaux…', '日志文件夹…', 'Папка логов…'),
@@ -472,10 +492,10 @@ SPEC_NAMES = {
 
 class L:
     """Строка, которая переводится в момент показа: язык можно сменить, и старые пуллы перерисуются."""
-    __slots__ = ('key', 'args')
+    __slots__ = ('key', 'args', 'sid')
 
-    def __init__(self, key, *args):
-        self.key, self.args = key, args
+    def __init__(self, key, *args, sid=None):
+        self.key, self.args, self.sid = key, args, sid
 
     def __str__(self):
         if self.key == 'trash':
@@ -483,6 +503,16 @@ class L:
         args = tuple(', '.join(str(x) for x in a) if isinstance(a, (list, tuple)) else (str(a) if isinstance(a, L) else a) for a in self.args)
         s = STR[self.key][LANGS.index(LANG)]
         return s % args if args else s.replace('%%', '%')
+
+
+FEED_KIND = {'f_missed': 'kick', 'f_avoid': 'avoid', 'f_cc': 'cc', 'f_kick': 'kick_done', 'f_dispel': 'dispel_done', 'f_cast': 'own'}
+
+
+def feed_ref(txt):
+    """Номер заклинания и вид строки ленты для пояснения по нажатию."""
+    if isinstance(txt, L) and txt.sid and txt.key in FEED_KIND:
+        return (str(txt.sid), FEED_KIND[txt.key], str(txt.args[0]) if txt.args else '')
+    return ('', '', '')
 
 
 def signed(n):
@@ -523,6 +553,7 @@ class Player:
         self.spec_id = 0
         self.prep = None   # dict(ilvl, ench=[слоты], gems=[слоты], trinkets=[(id, ilvl)])
         self.worn = None   # [(id, ilvl)] по слотам из последнего COMBATANT_INFO
+        self.talents = []  # (узел, вариант, ранг) из COMBATANT_INFO
         self.swaps = []    # (время, перед боссом или '', слот, (id, ilvl) было, (id, ilvl) стало)
 
     @property
@@ -725,7 +756,7 @@ class Engine:
                         self.last_avoid[(dg, f[9])] = t
                         st.avoid += 1
                         st.avoid_names.append(f[10])
-                        st.feed.append((t, -2, L('f_avoid', f[10])))
+                        st.feed.append((t, -2, L('f_avoid', f[10], sid=f[9])))
                     if ev == 'SWING_DAMAGE':
                         st.melee += 1
                         self.melee_total[dg] += 1
@@ -740,6 +771,7 @@ class Engine:
                         self.cur.stats[sg].casts.append(t)
                     if f[9] in KICKS:
                         self.kick[sg] = (f[9], t)
+                        self.names[f[9]] = f[10]
                     if f[9] in EXT_CD:
                         self.known.setdefault(sg, {})[f[9]] = t
                         self.names[f[9]] = f[10]
@@ -750,13 +782,13 @@ class Engine:
                         self.names[f[9]] = f[10]
                     kind = 'K' if f[9] in KICKS else (UTIL.get(f[9]) or RACIALS.get(f[9]) or (None, None))[1]
                     if kind and self.cur is not None:
-                        self.cur.stats[sg].feed.append((t, 0, L('f_cast', f[10])))
+                        self.cur.stats[sg].feed.append((t, 0, L('f_cast', f[10], sid=f[9])))
                         self.cur.timeline.append((t, sg, f[10], kind))
             else:
                 self._remember_name(f[9], f[10], t)
                 if f[9] in DANGER['cc'] and self.cur is not None:
                     for x in self.active:
-                        self.cur.stats[x].feed.append((t, 0, L('f_cc', f[10])))
+                        self.cur.stats[x].feed.append((t, 0, L('f_cc', f[10], sid=f[9])))
                 c = self.casting.pop(f[1], None)
                 if c and c[0] == f[9] and f[9] in self.kickable and self.cur is not None:
                     self.cur.passed += 1
@@ -764,7 +796,7 @@ class Engine:
                         if t - used >= KICKS[sid]:
                             st = self.cur.stats[g]
                             st.missed.append(c[1])
-                            st.feed.append((t, -2, L('f_missed', c[1])))
+                            st.feed.append((t, -2, L('f_missed', c[1], sid=c[0])))
         elif ev == 'SPELL_CAST_START':
             if not f[1].startswith('Player-'):
                 self._remember_name(f[9], f[10], t)
@@ -801,13 +833,13 @@ class Engine:
                     st = self.cur.stats[sg]
                     st.kicks += 1
                     st.kick_names.append(f[13])
-                    st.feed.append((t, 2, L('f_kick', f[13])))
+                    st.feed.append((t, 2, L('f_kick', f[13], sid=f[12])))
                     self.cur.kicked += 1
         elif ev == 'SPELL_DISPEL':
             sg = self._grp(f[1], f[2], f[3])
             if sg and self.cur is not None:
                 self.cur.stats[sg].dispels += 1
-                self.cur.stats[sg].feed.append((t, 1, L('f_dispel', f[13])))
+                self.cur.stats[sg].feed.append((t, 1, L('f_dispel', f[13], sid=f[12])))
         elif ev in ('SPELL_AURA_APPLIED', 'SPELL_AURA_REMOVED'):
             if ev == 'SPELL_AURA_APPLIED' and f[5] in self.players and not f[1].startswith('Player-') and f[9] not in DANGER['dispel']:
                 k = self.danger_names.get(f[10])
@@ -935,6 +967,9 @@ class Engine:
                 for sw in pl.swaps[before:]:
                     self.cur.stats[guid].feed.append((t, 0, self.swap_text(sw)))
         pl.worn = now
+        m = re.search(r'\[((?:\(\d+,\d+,\d+\),?)+)\]', raw)
+        if m:
+            pl.talents = [tuple(int(x) for x in t) for t in re.findall(r'\((\d+),(\d+),(\d+)\)', m.group(1))]
         self.version += 1
 
     @staticmethod
@@ -1448,6 +1483,115 @@ class ItemNames:
             self.busy = False
 
 
+try:
+    with open(os.path.join(HERE, 'data', 'talents.json'), encoding='utf-8') as _fh:
+        TALENTS_WA = json.load(_fh)   # номер варианта таланта -> [название, номер заклинания] (WoWAnalyzer)
+except (OSError, ValueError):
+    TALENTS_WA = {}
+TAG = re.compile(r'<[^>]+>')
+
+
+def tip_text(html):
+    """Описание из подсказки Wowhead: блоки class="q", иначе весь текст без строк про стоимость и время."""
+    parts = re.findall(r'<div class="q\d?"[^>]*>(.*?)</div>', html or '', re.S) or re.findall(r'<span class="q"[^>]*>(.*?)</span>', html or '', re.S)
+    txt = ' '.join(parts) if parts else (html or '')
+    txt = TAG.sub(' ', txt.replace('<br>', ' ').replace('<br />', ' '))
+    txt = re.sub(r'&nbsp;', ' ', txt)
+    txt = re.sub(r'&[a-z]+;', '', txt)
+    return re.sub(r'\s+', ' ', txt).strip()
+
+
+class SpellTips:
+    """Описания заклинаний из подсказок Wowhead на языке программы, с кэшем в настройках."""
+
+    def __init__(self, cfg):
+        self.cfg, self.queue, self.busy, self.failed = cfg, [], False, set()
+
+    def _store(self):
+        return self.cfg.setdefault('spell_tips', {}).setdefault(str(WH_LOCALE.get(LANG, 0)), {})
+
+    def get(self, sid):
+        v = self._store().get(str(sid))
+        if v is None:
+            self.want(sid)
+        return v
+
+    def failed_for(self, sid):
+        return int(sid) in self.failed
+
+    def want(self, sid):
+        sid = int(sid)
+        if str(sid) in self._store() or sid in self.queue or sid in self.failed:
+            return
+        self.queue.append(sid)
+        if not self.busy:
+            self.busy = True
+            threading.Thread(target=self._work, daemon=True).start()
+
+    def _work(self):
+        try:
+            while self.queue:
+                sid = self.queue.pop(0)
+                try:
+                    req = urllib.request.Request('https://nether.wowhead.com/tooltip/spell/%d?dataEnv=1&locale=%d' % (sid, WH_LOCALE.get(LANG, 0)),
+                                                 headers={'User-Agent': 'MPlusCoach/' + VERSION})
+                    with urllib.request.urlopen(req, timeout=8) as r:
+                        d = json.loads(r.read().decode('utf-8'))
+                    self._store()[str(sid)] = [d.get('name') or '', tip_text(d.get('tooltip'))[:600]]
+                except Exception:
+                    self.failed.add(sid)
+        finally:
+            self.busy = False
+
+
+class TalentTree:
+    """Деревья талантов Raidbots: какой вариант к какому узлу относится и что можно взять вместо него.
+    Загружается один раз и хранится в папке пользователя. Без него названия талантов берутся из WoWAnalyzer."""
+    URL = 'https://www.raidbots.com/static/data/live/talents.json'
+
+    def __init__(self):
+        self.entries, self.busy = {}, False
+        self.path = os.path.join(os.path.dirname(CFG), '.mplus_coach_talents.json')
+
+    def ensure(self):
+        if self.entries or self.busy:
+            return
+        self.busy = True
+        threading.Thread(target=self._load, daemon=True).start()
+
+    def _load(self):
+        try:
+            data = None
+            if os.path.exists(self.path) and time.time() - os.path.getmtime(self.path) < 7 * 86400:
+                with open(self.path, encoding='utf-8') as fh:
+                    data = json.load(fh)
+            if data is None:
+                req = urllib.request.Request(self.URL, headers={'User-Agent': 'MPlusCoach/' + VERSION})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    data = json.loads(r.read().decode('utf-8'))
+                with open(self.path, 'w', encoding='utf-8') as fh:
+                    json.dump(data, fh)
+            out = {}
+            for tree in data:
+                for key in ('classNodes', 'specNodes', 'heroNodes'):
+                    for node in tree.get(key) or []:
+                        ents = [(e.get('id'), e.get('name') or '', e.get('spellId')) for e in node.get('entries') or []]
+                        for e in ents:
+                            out[e[0]] = {'name': e[1], 'spell': e[2], 'choice': node.get('type') == 'choice',
+                                         'alts': [x for x in ents if x[0] != e[0]]}
+            self.entries = out
+        except Exception:
+            pass
+        finally:
+            self.busy = False
+
+    def info(self, entry):
+        if entry in self.entries:
+            return self.entries[entry]
+        wa = TALENTS_WA.get(str(entry))
+        return {'name': wa[0], 'spell': wa[1], 'choice': False, 'alts': []} if wa else None
+
+
 UPLOADER_EXE = 'Warcraft Logs Uploader.exe'
 
 
@@ -1881,6 +2025,10 @@ details small{display:block}
 .slinks{display:flex;flex-wrap:wrap;gap:10px}.slnk{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600}
 .slnk .dot{width:8px;height:8px;border-radius:50%}
 .minus{color:#F2A0B7}.plus{color:#B8E3F2}.muted{color:#D6CEE8}
+.xd summary{list-style:none;cursor:pointer}.xd summary::marker{content:''}.xd summary::before{content:none!important}.xd summary::-webkit-details-marker{display:none}
+.xd u{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
+.xbox{margin:8px 0 8px 52px;padding:12px 14px;border-radius:10px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45}
+.xh{font-size:11px;color:#D6CEE8;text-transform:uppercase;letter-spacing:.04em}
 .btnrow{display:flex;gap:8px}.btnrow .btn{flex:1}
 .grow{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:6px 4px;border-radius:8px;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .grow.sel{background:rgba(255,255,255,.08)}
@@ -1938,6 +2086,28 @@ function applyTheme(t) {
   r.setProperty('--font', "'" + t.font + "'");
 }
 let wasWide = false, narrowSize = null;
+const openX = new Set(), xCache = {};
+function feedRow(f, g, klass) {
+  const pts = f[2] ? '<b class="' + cls(f[2]) + '">' + sign(f[2]) + '</b>' : '';
+  if (!f[3]) return '<div class="' + klass + '"><i>' + f[0] + '</i><span>' + esc(f[1]) + '</span>' + pts + '</div>';
+  const key = f[3] + '|' + f[4] + '|' + g + '|' + f[5], x = xCache[key], row = key + '|' + f[0];
+  const body = x ? x.blocks.map(b => '<div><div class="xh">' + esc(b[0]) + '</div><div>' + esc(b[1]) + '</div></div>').join('') : '<div class="xh">…</div>';
+  return '<details class="xd" data-x="' + esc(row) + '"' + (openX.has(row) ? ' open' : '') + '><summary class="' + klass + '"><i>' + f[0] + '</i><span><u>' + esc(f[1]) + '</u></span>' + pts + '</summary><div class="xbox">' + body + '</div></details>';
+}
+async function loadX(row) {
+  const [sid, kind, g, n] = row.split('|'), key = [sid, kind, g, n].join('|');
+  try {
+    const x = await (await fetch('/x?' + new URLSearchParams({sid, kind, g, n}))).json();
+    xCache[key] = x; last = '';
+    if (!x.ready || x.blocks.some(b => b[1].endsWith('…'))) setTimeout(() => { if (openX.has(row)) loadX(row); }, 1500);
+    call('/state');
+  } catch (e) {}
+}
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (!d.dataset || !d.dataset.x) return;
+  if (d.open) { openX.add(d.dataset.x); loadX(d.dataset.x); } else openX.delete(d.dataset.x);
+}, true);
 function badIcon(img) { badIcons.add(img.getAttribute('src')); img.remove(); last = ''; }
 function render(s) {
   applyTheme(s.theme);
@@ -1992,7 +2162,7 @@ function render(s) {
         + '<div class="slegend">' + esc(s.t.sum_legend) + '</div>';
     }
     h += '</div><div class="spanel sfeed"><h2>' + esc(S.pull_title) + '</h2><div class="ssm">' + esc(s.t.sum_pull_n) + '</div>'
-      + S.feed.map(f => '<div class="srow"><i>' + f[0] + '</i><span>' + esc(f[1]) + '</span>' + (f[2] ? '<b class="' + cls(f[2]) + '">' + sign(f[2]) + '</b>' : '') + '</div>').join('')
+      + S.feed.map(f => feedRow(f, s.sel, 'srow')).join('')
       + '<div class="srow stotal"><span>' + esc(s.t.sum_pull_total) + '</span><b class="' + cls(S.pull_pts) + '">' + sign(S.pull_pts) + '</b></div></div></section>';
     h += '<section class="spanel"><h2>' + esc(s.t.sum_pulls_t) + '</h2><table><thead><tr><th>' + esc(s.t.th_n) + '</th><th>' + esc(s.t.th_pull) + '</th><th>' + esc(s.t.th_dur) + '</th><th>' + esc(s.t.th_pts) + '</th><th>' + esc(s.t.th_note) + '</th></tr></thead><tbody>'
       + S.rows.map(r => '<tr class="' + (r.sel ? 'sel' : '') + '" data-a="do=sumpull&i=' + r.n + '"><td>' + r.n + '</td><td>' + esc(r.name) + '</td><td>' + r.dur + '</td><td class="' + cls(r.pts) + '">' + sign(r.pts) + '</td><td>' + esc(r.note) + '</td></tr>').join('') + '</tbody></table></section>';
@@ -2015,7 +2185,7 @@ function render(s) {
           + '<small>' + esc(s.t.d_group) + '</small>' + d.group.map(x => '<div class="row"><span><b>' + esc(x[0]) + '</b>: <span class="' + (x[2] ? '' : 'muted') + '">' + esc(x[1]) + '</span></span></div>').join('') + '</details>').join('') + '</div>';
     }
     if (s.show_feed) {
-      h += '<div class="panel"><h2 class="muted">' + esc(s.t.feed_title) + '</h2>' + (p.feed.length ? p.feed.map(f => '<div class="row"><i>' + f[0] + '</i><span>' + esc(f[1]) + '</span>' + (f[2] ? '<b class="' + cls(f[2]) + '">' + sign(f[2]) + '</b>' : '') + '</div>').join('') : '<small>' + esc(s.t.feed_empty) + '</small>') + '</div>';
+      h += '<div class="panel"><h2 class="muted">' + esc(s.t.feed_title) + '</h2>' + (p.feed.length ? p.feed.map(f => feedRow(f, s.sel, 'row')).join('') : '<small>' + esc(s.t.feed_empty) + '</small>') + '</div>';
     } else {
       for (const blk of [p.lost, p.earned]) if (blk.items.length)
         h += '<div class="panel"><h2 class="' + blk.cls + '">' + esc(blk.title) + '</h2>' + blk.items.map(x => '<div class="row"><span>' + esc(x[0]) + '</span><b class="' + blk.cls + '">' + sign(x[1]) + '</b></div>').join('') + '</div>';
@@ -2102,6 +2272,8 @@ class Controller:
         self.bags = {}
         self.sum_pull = None
         self.names = ItemNames(self.cfg)
+        self.tips = SpellTips(self.cfg)
+        self.tree = TalentTree()
         self.last_data = time.time()
         self.last_scan = self.last_bags = 0
         self.last_seen = None     # когда страница последний раз спрашивала состояние
@@ -2388,6 +2560,75 @@ class Controller:
             s.append(tr('waiting'))
         return ' · '.join(s), e.cur is not None
 
+    def explain(self, sid, kind, g, nm=''):
+        """Пояснение к строке ленты: что это за способность, что надо было сделать, чем мог игрок,
+        для своих способностей: связанный талант, что она дала в ключе и что было бы с другим талантом."""
+        e = self.engine
+        pl = e.players.get(g)
+        self.tree.ensure()
+        tip = self.tips.get(sid)
+        blocks, ready = [], True
+        if tip is None:
+            desc = tr('x_nodesc') if self.tips.failed_for(sid) else tr('x_loading')
+            ready = self.tips.failed_for(sid)
+        else:
+            desc = tip[1] or tr('x_nodesc')
+        name = (tip or [''])[0] or nm or e.names.get(str(sid)) or '#%s' % sid
+        logname = nm or e.names.get(str(sid)) or name   # название на языке клиента игры, как в журнале
+        if kind in ('kick', 'avoid', 'cc'):
+            blocks.append((tr('x_what'), desc))
+            blocks.append((tr('x_do'), tr({'kick': 'x_do_kick', 'avoid': 'x_do_avoid', 'cc': 'x_do_cc'}[kind])))
+            if pl:
+                spec = ABIL.get(pl.spec_id, {})
+                known = e.known.get(g, {})
+                if kind == 'kick':
+                    tools = [tr('x_kick', e.names.get(k_) or k_, cd) for k_, cd in KICKS.items() if k_ in e.kick.get(g, ('',))[:1] or k_ in known]
+                elif kind == 'avoid':
+                    tools = sorted({v[0] for k_, v in spec.items() if v[1] == 'D'} | {RACIALS[k_][0] for k_ in known if k_ in RACIALS and RACIALS[k_][1] == 'D'})
+                else:
+                    seen = {nm for p in e.pulls for t, gg, nm, kd in p.timeline if gg == g and kd == 'U'}
+                    tools = sorted(seen)
+                blocks.append((tr('x_tools', pl.short), ', '.join(tools) if tools else tr('x_none')))
+        elif kind in ('kick_done', 'dispel_done'):
+            blocks.append((tr('x_what'), desc))
+            blocks.append((tr('x_do'), tr('x_good')))
+        else:
+            blocks.append((tr('x_how'), desc))
+            if pl:
+                # таланты: сам талант этой способности и взятые таланты, в описании которых она упоминается
+                related, alts = [], []
+                for node, entry, rank in pl.talents:
+                    info = self.tree.info(entry)
+                    if not info:
+                        continue
+                    if str(info.get('spell')) == str(sid):
+                        related.append((info['name'], ''))
+                        alts += [(info['name'], a) for a in info.get('alts', [])]
+                        continue
+                    ttip = self.tips.get(info['spell']) if info.get('spell') else None
+                    if ttip and name and (name.lower() in ttip[1].lower() or logname.lower() in ttip[1].lower()):
+                        related.append((info['name'], ttip[1][:220]))
+                        alts += [(info['name'], a) for a in info.get('alts', [])]
+                blocks.append((tr('x_tal'), ' · '.join(n_ + (': ' + d_ if d_ else '') for n_, d_ in related[:2]) if related else tr('x_notal')))
+                casts = sorted(t for p in e.pulls for t, gg, nm_, kd in p.timeline if gg == g and nm_ == logname)
+                cd = (ABIL.get(pl.spec_id, {}).get(str(sid)) or RACIALS.get(str(sid)) or UTIL.get(str(sid)) or [None, None, None])
+                cd = cd[2] if len(cd) > 2 else None
+                dts = [d['t'] for p in e.pulls for d in p.deaths if d['g'] == g]
+                if cd and dts:
+                    rdy = sum(1 for dt in dts if not any(dt - cd < c <= dt for c in casts))
+                    blocks.append((tr('x_gave'), tr('x_used', len(casts), rdy, len(dts))))
+                else:
+                    blocks.append((tr('x_gave'), tr('x_used2', len(casts))))
+                if alts:
+                    lines = []
+                    for base, a in alts[:2]:
+                        at = self.tips.get(a[2]) if a[2] else None
+                        lines.append(tr('x_choice', base, a[1], (at[1][:200] if at else tr('x_loading'))))
+                    blocks.append((tr('x_alt'), ' '.join(lines)))
+                else:
+                    blocks.append((tr('x_alt'), tr('x_nochoice')))
+        return {'name': name, 'ready': ready, 'blocks': blocks}
+
     def item_name(self, iid):
         return self.names.get(iid)
 
@@ -2537,7 +2778,7 @@ class Controller:
             self.last_seen = time.time()
             e = self.engine
             st, fighting = self.status()
-            out = {'update': ({'text': tr('upd_new', self.update['ver'])} if getattr(self, 'update', None) else None),
+            out = {'sel': self.sel_player or '', 'update': ({'text': tr('upd_new', self.update['ver'])} if getattr(self, 'update', None) else None),
                    'up': {'auto': self.cfg.get('wcl_autostart', True), 'status': tr(getattr(self, 'up_status', 'up_off')) if getattr(self, 'up_status', None) else ''},
                    'wcl_cfg': {'id': self.cfg.get('wcl_id', ''), 'has_secret': bool(self.cfg.get('wcl_secret')), 'region': self.cfg.get('wcl_region', 'eu')},
                    'theme': dict(THEME, **self.cfg.get('theme', {})), 'fonts': FONTS, 'lang': LANG, 'langs': list(zip(LANGS, LANG_NAMES)), 't': {k: tr(k) for k in STATIC_KEYS},
@@ -2571,7 +2812,7 @@ class Controller:
                 'quick': [(str(a), str(b)) for a, b in r['quick']],
                 'lost': {'title': tr('lost', -sum(x[0] for x in neg)), 'cls': 'minus', 'items': [(str(x[1]), x[0]) for x in neg]},
                 'earned': {'title': tr('earned', sum(x[0] for x in pos)), 'cls': 'plus', 'items': [(str(x[1]), x[0]) for x in pos]},
-                'tip': str(r['tip']), 'feed': [(clock(t), str(txt), pts) for t, pts, txt in r['feed'][-40:]],
+                'tip': str(r['tip']), 'feed': [(clock(t), str(txt), pts) + feed_ref(txt) for t, pts, txt in r['feed'][-40:]],
                 'gear_title': tr('gear') + (' · ' + tr('gear_ilvl', pl.prep['ilvl']) if pl.prep else ''), 'gear': self.gear_rows(pl),
                 'deaths_title': tr('deaths'),
                 'wipe': tr('wipe', e.players[p.deaths[0]['g']].short, clock(p.deaths[0]['t'] - p.t0)) if p.wipe and p.deaths else '',
@@ -2696,7 +2937,7 @@ class Controller:
         i = self.sum_pull
         p = e.pulls[i]
         r = p.res.get(me) or {'feed': [], 'pts': 0, 'lines': []}
-        feed = [(clock(t), str(txt), pts) for t, pts, txt in r['feed'][-30:]]
+        feed = [(clock(t), str(txt), pts) + feed_ref(txt) for t, pts, txt in r['feed'][-30:]]
         rows = []
         for q in e.pulls:
             rr = q.res.get(me)
@@ -2730,6 +2971,11 @@ def make_handler(ctl):
             u = urllib.parse.urlparse(self.path)
             if u.path == '/':
                 body, kind = PAGE.encode('utf-8'), 'text/html; charset=utf-8'
+            elif u.path == '/x':
+                q = urllib.parse.parse_qs(u.query)
+                with ctl.lock:
+                    data = ctl.explain(q.get('sid', [''])[0], q.get('kind', [''])[0], q.get('g', [''])[0], q.get('n', [''])[0])
+                body, kind = json.dumps(data, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8'
             elif u.path in ('/state', '/a'):
                 if u.path == '/a':
                     ctl.action(urllib.parse.parse_qs(u.query))
