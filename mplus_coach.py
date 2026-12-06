@@ -366,6 +366,21 @@ STR = {
     'x_nochoice': ('У цьому вузлі немає вибору між талантами.', 'This node has no talent choice.', 'Dieser Knoten bietet keine Wahl.', 'Questo nodo non offre scelta.', 'Ce nœud n’offre pas de choix.', '这个节点没有可选天赋。', 'В этом узле нет выбора между талантами.'),
     'x_kick': ('%s, відкат %d с', '%s, %d s cooldown', '%s, %d s Abklingzeit', '%s, ricarica %d s', '%s, recharge %d s', '%s，冷却 %d 秒', '%s, откат %d с'),
     'x_none': ('У цьому ключі такого не помічено.', 'Nothing like that was seen in this key.', 'In diesem Schlüssel nicht gesehen.', 'Niente del genere in questa chiave.', 'Rien de tel dans cette clé.', '本次钥石中没有发现。', 'В этом ключе такого не замечено.'),
+    'cmp_btn': ('Порівняти з минулим ключем', 'Compare with the previous key', 'Mit dem letzten Schlüssel vergleichen', 'Confronta con la chiave precedente', 'Comparer avec la clé précédente', '与上一个钥石对比', 'Сравнить с прошлым ключом'),
+    'cmp_hide': ('Сховати порівняння', 'Hide comparison', 'Vergleich ausblenden', 'Nascondi confronto', 'Masquer la comparaison', '隐藏对比', 'Скрыть сравнение'),
+    'cmp_title': ('Порівняння з %s +%s, %s', 'Compared with %s +%s, %s', 'Vergleich mit %s +%s, %s', 'Confronto con %s +%s, %s', 'Comparaison avec %s +%s, %s', '对比 %s +%s，%s', 'Сравнение с %s +%s, %s'),
+    'cmp_none': ('Минулих ключів у цьому підземеллі для цього гравця ще немає.', 'No previous keys in this dungeon for this player yet.', 'Noch keine früheren Schlüssel in diesem Dungeon für diesen Spieler.', 'Ancora nessuna chiave precedente in questo dungeon per questo giocatore.', 'Pas encore de clé précédente dans ce donjon pour ce joueur.', '这个玩家在此地下城还没有之前的钥石。', 'Прошлых ключей в этом подземелье у этого игрока ещё нет.'),
+    'cmp_same': ('той самий рівень', 'same level', 'gleiche Stufe', 'stesso livello', 'même niveau', '同等级', 'тот же уровень'),
+    'cmp_other': ('інший рівень, такого самого ще не було', 'different level, no key of the same level yet', 'andere Stufe, gleiche gab es noch nicht', 'livello diverso, nessuno dello stesso livello', 'autre niveau, aucun du même niveau', '不同等级，还没有同等级的', 'другой уровень, такого же ещё не было'),
+    'cmp_up': ('Гравець росте', 'The player is improving', 'Der Spieler wird besser', 'Il giocatore migliora', 'Le joueur progresse', '玩家在进步', 'Игрок растёт'),
+    'cmp_flat': ('Гравець стоїть на місці', 'The player is stagnating', 'Der Spieler stagniert', 'Il giocatore è fermo', 'Le joueur stagne', '玩家停滞不前', 'Игрок стоит на месте'),
+    'cmp_down': ('Гравець просів', 'The player got worse', 'Der Spieler ist schlechter geworden', 'Il giocatore è peggiorato', 'Le joueur a régressé', '玩家退步了', 'Игрок просел'),
+    'cmp_score': ('Живий лог ключа: було %s, стало %s', 'Live key parse: was %s, now %s', 'Live-Parse: vorher %s, jetzt %s', 'Parse live: prima %s, ora %s', 'Parse en direct : avant %s, maintenant %s', '钥石实时评分：之前 %s，现在 %s', 'Живой лог ключа: было %s, стало %s'),
+    'cmp_cat': ('%s: було %d, стало %d', '%s: was %d, now %d', '%s: vorher %d, jetzt %d', '%s: prima %d, ora %d', '%s : avant %d, maintenant %d', '%s：之前 %d，现在 %d', '%s: было %d, стало %d'),
+    'cmp_repeat': ('Повторюється', 'Repeating', 'Wiederholt sich', 'Si ripete', 'Se répète', '重复出现', 'Повторяется'),
+    'cmp_fixed': ('Виправлено', 'Fixed', 'Behoben', 'Corretto', 'Corrigé', '已改正', 'Исправлено'),
+    'cmp_new': ('Нове', 'New', 'Neu', 'Nuovo', 'Nouveau', '新出现', 'Новое'),
+    'cmp_kind': ('%s: було −%d, стало −%d', '%s: was −%d, now −%d', '%s: vorher −%d, jetzt −%d', '%s: prima −%d, ora −%d', '%s : avant −%d, maintenant −%d', '%s：之前 −%d，现在 −%d', '%s: было −%d, стало −%d'),
     'btn_feed': ('Детальна стрічка пулу', 'Detailed pull feed', 'Detaillierter Pull-Verlauf', 'Registro dettagliato del pull', 'Journal détaillé du pull', '查看本波详细记录', 'Подробная лента пулла'),
     'btn_back': ('До підсумків пулу', 'Back to pull summary', 'Zur Pull-Übersicht', 'Torna al riepilogo del pull', 'Retour au résumé du pull', '返回本波总结', 'К итогам пулла'),
     'm_dir': ('Папка логів…', 'Logs folder…', 'Log-Ordner…', 'Cartella dei log…', 'Dossier des journaux…', '日志文件夹…', 'Папка логов…'),
@@ -2029,6 +2044,8 @@ details small{display:block}
 .xd u{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
 .xbox{margin:8px 0 8px 52px;padding:12px 14px;border-radius:10px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45}
 .xh{font-size:11px;color:#D6CEE8;text-transform:uppercase;letter-spacing:.04em}
+.scmp{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding:14px 16px;border-radius:10px;background:rgba(255,255,255,.07)}
+.xh.minus{color:#F2A0B7}.xh.plus{color:#B8E3F2}
 .btnrow{display:flex;gap:8px}.btnrow .btn{flex:1}
 .grow{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:6px 4px;border-radius:8px;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .grow.sel{background:rgba(255,255,255,.08)}
@@ -2168,7 +2185,14 @@ function render(s) {
       + S.rows.map(r => '<tr class="' + (r.sel ? 'sel' : '') + '" data-a="do=sumpull&i=' + r.n + '"><td>' + r.n + '</td><td>' + esc(r.name) + '</td><td>' + r.dur + '</td><td class="' + cls(r.pts) + '">' + sign(r.pts) + '</td><td>' + esc(r.note) + '</td></tr>').join('') + '</tbody></table></section>';
     h += '<section class="sbot"><div class="spanel sfix"><h2>' + esc(s.t.sum_fix) + '</h2>' + (S.fixes.length ? '<ol>' + S.fixes.map(f => '<li>' + esc(f) + '</li>').join('') + '</ol>' : '<div class="ssm">' + esc(s.t.sum_none) + '</div>')
       + '<div class="slinks">' + w.links.map((l, i) => '<a class="glass slnk" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('')
-      + '<button class="glass slnk" data-a="do=sum">' + esc(s.t.sum_back2) + '</button></div></div>'
+      + '<button class="glass slnk" data-a="do=cmp">' + esc(S.cmp_open ? s.t.cmp_hide : s.t.cmp_btn) + '</button>'
+      + '<button class="glass slnk" data-a="do=sum">' + esc(s.t.sum_back2) + '</button></div>'
+      + (S.cmp ? '<div class="scmp">' + (S.cmp.none ? '<div class="ssm">' + esc(S.cmp.none) + '</div>' : '<h2>' + esc(S.cmp.verdict) + '</h2><div class="ssm">' + esc(S.cmp.title) + '</div>'
+          + S.cmp.lines.map(l => '<div class="srow"><span>' + esc(l) + '</span></div>').join('')
+          + (S.cmp.repeat.length ? '<div class="xh minus">' + esc(s.t.cmp_repeat) + '</div>' + S.cmp.repeat.map(l => '<div class="srow"><span>' + esc(l) + '</span></div>').join('') : '')
+          + (S.cmp.fixed.length ? '<div class="xh plus">' + esc(s.t.cmp_fixed) + '</div><div class="srow"><span>' + esc(S.cmp.fixed.join(', ')) + '</span></div>' : '')
+          + (S.cmp.fresh.length ? '<div class="xh minus">' + esc(s.t.cmp_new) + '</div><div class="srow"><span>' + esc(S.cmp.fresh.join(', ')) + '</span></div>' : '')) + '</div>' : '')
+      + '</div>'
       + '<div class="spanel sgear"><h2>' + esc(s.t.sum_gear_t) + '</h2>' + S.gear.map(g => '<div class="srow"><span class="' + g[0] + '">' + esc(g[1]) + '</span></div>').join('') + '</div></section>';
     h += '</div>';
   } else {
@@ -2253,7 +2277,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'cmp_btn', 'cmp_hide', 'cmp_repeat', 'cmp_fixed', 'cmp_new', 'role_T', 'role_H', 'role_D', 'you', 'sum_link', 'sum_score_t', 'sum_score_d', 'sum_score_n', 'cat_surv', 'cat_rot', 'cat_util', 'cat_mech', 'sum_pull_n', 'sum_pull_total', 'sum_pulls_t', 'th_n', 'th_pull', 'th_dur', 'th_pts', 'th_note', 'sum_fix', 'sum_gear_t', 'sum_back2', 'sum_legend',  'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -2365,6 +2389,7 @@ class Controller:
                         if sc is not None and q_:
                             hist.setdefault(q_.name, []).append([k['t0'], sc])
                             hist[q_.name] = hist[q_.name][-20:]
+                    self._save_record()
                     save_cfg(self.cfg)
                     self.wcl.result, self.wcl.code, self.wcl.status = {}, None, ''
                     self._prefetched = False
@@ -2504,6 +2529,8 @@ class Controller:
                 self.show_feed = False
             elif do == 'sumpick':
                 self.sel_player = q.get('g', [''])[0]
+            elif do == 'cmp':
+                self.show_cmp = not getattr(self, 'show_cmp', False)
             elif do == 'sumpull':
                 try:
                     self.sum_pull = max(0, min(n - 1, int(q.get('i', ['1'])[0]) - 1))
@@ -2837,6 +2864,69 @@ class Controller:
             ('util', ('kick', 'missed', 'dispel'), '#F0D9A0', 'bolt'),
             ('mech', ('avoid', 'aggro'), '#BFE8C8', 'warn'))
 
+    def _pstats(self, g):
+        """Короткая сводка игрока за ключ: живой лог, четыре категории, потери по видам ошибок."""
+        e = self.engine
+        kind_cat = {kd: c[0] for c in self.CATS for kd in c[1]}
+        cat_p, cat_n, cost = defaultdict(int), defaultdict(int), defaultdict(int)
+        n = 0
+        for p in e.pulls:
+            r = p.res.get(g)
+            if not r:
+                continue
+            n += 1
+            for pts, _txt, kind in r['lines']:
+                c = kind_cat.get(kind)
+                if c:
+                    if pts > 0:
+                        cat_p[c] += pts
+                    else:
+                        cat_n[c] -= pts
+                if pts < 0:
+                    cost[kind] -= pts
+        score, _t = e.key_score(g)
+        cats = {c[0]: round(100 * (cat_p[c[0]] + 2 * n) / max(1, cat_p[c[0]] + cat_n[c[0]] + 2 * n)) for c in self.CATS}
+        return {'score': score, 'cats': cats, 'cost': dict(cost)}
+
+    def _save_record(self):
+        """Запоминает итоги закончившегося ключа, чтобы потом сравнить с ним следующий ключ того же подземелья."""
+        e, k = self.engine, self.engine.key
+        if not k:
+            return
+        rec = {'t0': k['t0'], 'cm': str(k.get('cm')), 'name': k['name'], 'level': str(k['level']), 'ok': k['ok'],
+               'date': time.strftime('%d.%m.%Y'), 'players': {}}
+        for g in e.active:
+            q = e.players.get(g)
+            if q:
+                rec['players'][q.name] = self._pstats(g)
+        recs = [r for r in self.cfg.get('key_records', []) if r.get('t0') != k['t0']]
+        recs.append(rec)
+        self.cfg['key_records'] = recs[-60:]
+
+    def _compare(self, pl):
+        e, k = self.engine, self.engine.key
+        if not k:
+            return None
+        prev = [r for r in self.cfg.get('key_records', []) if r.get('cm') == str(k.get('cm')) and r.get('t0') != k['t0'] and pl.name in r.get('players', {})]
+        if not prev:
+            return {'title': '', 'verdict': '', 'lines': [], 'none': tr('cmp_none')}
+        same = [r for r in prev if r['level'] == str(k['level'])]
+        r = (same or prev)[-1]
+        old, new = r['players'][pl.name], self._pstats(pl.guid)
+        lines = [tr('cmp_score', '—' if old['score'] is None else old['score'], '—' if new['score'] is None else new['score'])]
+        for c in self.CATS:
+            lines.append(tr('cmp_cat', tr('cat_' + c[0]), old['cats'].get(c[0], 0), new['cats'].get(c[0], 0)))
+        kn = lambda kd: tr('kn_' + kd) if ('kn_' + kd) in STR else kd
+        rep_ = [tr('cmp_kind', kn(kd), old['cost'][kd], new['cost'][kd]) for kd in sorted(set(old['cost']) & set(new['cost']), key=lambda x: -new['cost'][x])]
+        fixed = [kn(kd) for kd in old['cost'] if kd not in new['cost']]
+        fresh = [kn(kd) for kd in new['cost'] if kd not in old['cost']]
+        d = (new['score'] or 0) - (old['score'] or 0)
+        verdict = tr('cmp_up') if d >= 4 else tr('cmp_down') if d <= -4 else tr('cmp_flat')
+        if d > -4 and d < 4 and rep_:
+            verdict = tr('cmp_flat')
+        return {'title': tr('cmp_title', r['name'], r['level'], r['date']) + ' · ' + tr('cmp_same' if same else 'cmp_other'),
+                'verdict': '%s (%s)' % (verdict, signed(d)), 'lines': lines, 'repeat': rep_, 'fixed': fixed, 'fresh': fresh, 'none': ''}
+
     def _summary(self):
         """Итоги ключа в утверждённом шаблоне: шапка, группа, четыре категории, карта и пулл, таблица пуллов,
         что исправить и экипировка. Всё для выбранного игрока."""
@@ -2959,6 +3049,7 @@ class Controller:
             'route': self._route_view(i),
             'pull_title': tr('sum_pull', p.n, str(p.name)), 'feed': feed, 'pull_pts': r['pts'],
             'rows': rows, 'fixes': fixes, 'gear': self.gear_rows(pl),
+            'cmp': self._compare(pl) if getattr(self, 'show_cmp', False) else None, 'cmp_open': bool(getattr(self, 'show_cmp', False)),
         }
 
 
