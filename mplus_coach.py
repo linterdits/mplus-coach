@@ -273,6 +273,37 @@ STR = {
     'combat_note': ('Розбір і живий лог оновляться після пулу.', 'The breakdown and live parse update after the pull.', 'Auswertung und Live-Parse werden nach dem Pull aktualisiert.', "L'analisi e il parse live si aggiornano dopo il pull.", "L'analyse et le parse en direct se mettent à jour après le pull.", '本波结束后更新分析和实时评分。', 'Разбор и живой лог обновятся после пулла.'),
     'live_delta': ('лог за пул %+d', 'parse this pull %+d', 'Parse in diesem Pull %+d', 'parse in questo pull %+d', 'parse sur ce pull %+d', '本波评分 %+d', 'лог за пулл %+d'),
     'of100': ('%d зі 100', '%d of 100', '%d von 100', '%d su 100', '%d sur 100', '%d/100', '%d из 100'),
+    'kn_missed': ('Каст пройшов при готовому перериванні', 'A cast went through with an interrupt ready', 'Zauber durch, obwohl Unterbrechung bereit', 'Lancio passato con interruzione pronta', 'Sort passé avec interruption prête', '打断就绪时读条成功', 'Каст прошёл при готовом прерывании'),
+    'kn_avoid': ('Влучання в те, від чого ухиляються', 'Hit by avoidable abilities', 'Von vermeidbaren Fähigkeiten getroffen', 'Colpito da abilità evitabili', 'Touché par des capacités évitables', '被可躲避的技能命中', 'Попадания в то, от чего уклоняются'),
+    'kn_death': ('Смерті', 'Deaths', 'Tode', 'Morti', 'Morts', '死亡', 'Смерти'),
+    'kn_death_def': ('Смерть при готовому захисті', 'Death with a defensive ready', 'Tod mit bereiter Verteidigung', 'Morte con difensiva pronta', 'Mort avec défensive prête', '减伤就绪时死亡', 'Смерть при готовой защите'),
+    'kn_cds': ('Не натиснуті кулдауни', 'Unused cooldowns', 'Ungenutzte Abklingzeiten', 'Cooldown non usati', 'Temps de recharge inutilisés', '未使用的冷却技能', 'Не нажатые кулдауны'),
+    'kn_mit': ('Мало активного захисту', 'Low active mitigation', 'Wenig aktive Schadensminderung', 'Poca mitigazione attiva', 'Peu d’atténuation active', '主动减伤不足', 'Мало активной защиты'),
+    'kn_aggro': ('Мобі били не танка', 'Mobs hitting non-tanks', 'Mobs schlagen Nicht-Tanks', 'Mob che colpiscono non tank', 'Monstres sur les non-tanks', '怪物攻击非坦克', 'Мобы били не танка'),
+    'kn_idle': ('Простої без натискань', 'Downtime with no casts', 'Leerlauf ohne Zauber', 'Inattività senza lanci', 'Inactivité sans sorts', '无施法的空档', 'Простои без нажатий'),
+    'kn_overcap': ('Перелив ресурсу', 'Resource overcap', 'Ressourcen-Überlauf', 'Risorsa sprecata', 'Ressource gaspillée', '资源溢出', 'Перелив ресурса'),
+    'kn_overheal': ('Перелікування', 'Overhealing', 'Überheilung', 'Sovracura', 'Soins en excès', '过量治疗', 'Перелечивание'),
+    'kn_oom': ('Закінчилась мана', 'Ran out of mana', 'Mana ausgegangen', 'Mana finito', 'Plus de mana', '法力耗尽', 'Закончилась мана'),
+    'kn_ext_ready': ('Зовнішній захист не відданий', 'External defensive not used', 'Externe Verteidigung nicht genutzt', 'Difensiva esterna non usata', 'Défense externe non utilisée', '未使用外部减伤', 'Внешняя защита не отдана'),
+    'kn_rem_low': ('Мало Renewing Mist', 'Too few Renewing Mist casts', 'Zu wenig Renewing Mist', 'Troppo pochi Renewing Mist', 'Trop peu de Renewing Mist', '复苏之雾太少', 'Мало Renewing Mist'),
+    'sum_btn': ('Підсумки ключа', 'Key summary', 'Schlüssel-Übersicht', 'Riepilogo della chiave', 'Bilan de la clé', '钥石总结', 'Итоги ключа'),
+    'sum_back': ('До пулів', 'Back to pulls', 'Zurück zu den Pulls', 'Torna ai pull', 'Retour aux pulls', '返回各波', 'К пуллам'),
+    'sum_title': ('Підсумки ключа', 'Key summary', 'Schlüssel-Übersicht', 'Riepilogo della chiave', 'Bilan de la clé', '钥石总结', 'Итоги ключа'),
+    'sum_timed': ('у таймер', 'timed', 'in der Zeit', 'a tempo', 'dans les temps', '限时完成', 'в таймер'),
+    'sum_depleted': ('не в таймер', 'over time', 'über der Zeit', 'fuori tempo', 'hors temps', '超时', 'не в таймер'),
+    'sum_running': ('ключ іде', 'in progress', 'läuft', 'in corso', 'en cours', '进行中', 'ключ идёт'),
+    'sum_left': ('ключ покинуто', 'abandoned', 'abgebrochen', 'abbandonata', 'abandonnée', '已放弃', 'ключ брошен'),
+    'sum_pulls': ('пулів', 'pulls', 'Pulls', 'pull', 'pulls', '波数', 'пуллов'),
+    'sum_deaths': ('смертей', 'deaths', 'Tode', 'morti', 'morts', '死亡', 'смертей'),
+    'sum_kicks': ('збито кастів', 'casts kicked', 'unterbrochen', 'lanci interrotti', 'sorts interrompus', '打断', 'сбито кастов'),
+    'sum_group': ('Група', 'Group', 'Gruppe', 'Gruppo', 'Groupe', '队伍', 'Группа'),
+    'sum_cols': ('лог ключа · Warcraft Logs · смерті', 'key parse · Warcraft Logs · deaths', 'Schlüssel-Parse · Warcraft Logs · Tode', 'parse chiave · Warcraft Logs · morti', 'parse clé · Warcraft Logs · morts', '钥石评分 · Warcraft Logs · 死亡', 'лог ключа · Warcraft Logs · смерти'),
+    'sum_mistakes': ('Найдорожчі помилки групи', 'The group’s costliest mistakes', 'Die teuersten Fehler der Gruppe', 'Gli errori più costosi del gruppo', 'Les erreurs les plus coûteuses du groupe', '队伍代价最大的失误', 'Самые дорогие ошибки группы'),
+    'sum_player': ('Для %s', 'For %s', 'Für %s', 'Per %s', 'Pour %s', '给 %s', 'Для %s'),
+    'sum_best': ('Найкращий пул: №%d %s (%s)', 'Best pull: #%d %s (%s)', 'Bester Pull: #%d %s (%s)', 'Pull migliore: n.%d %s (%s)', 'Meilleur pull : n°%d %s (%s)', '最佳一波：#%d %s（%s）', 'Лучший пулл: №%d %s (%s)'),
+    'sum_worst': ('Найгірший пул: №%d %s (%s)', 'Worst pull: #%d %s (%s)', 'Schlechtester Pull: #%d %s (%s)', 'Pull peggiore: n.%d %s (%s)', 'Pire pull : n°%d %s (%s)', '最差一波：#%d %s（%s）', 'Худший пулл: №%d %s (%s)'),
+    'sum_none': ('Помилок, що коштували бали, немає.', 'No mistakes that cost points.', 'Keine Fehler, die Punkte gekostet haben.', 'Nessun errore che abbia fatto perdere punti.', 'Aucune erreur coûteuse en points.', '没有扣分的失误。', 'Ошибок, которые стоили баллов, нет.'),
+    'sum_deaths_title': ('Смерті за ключ', 'Deaths in the key', 'Tode im Schlüssel', 'Morti nella chiave', 'Morts dans la clé', '本次钥石的死亡', 'Смерти за ключ'),
     'btn_feed': ('Детальна стрічка пулу', 'Detailed pull feed', 'Detaillierter Pull-Verlauf', 'Registro dettagliato del pull', 'Journal détaillé du pull', '查看本波详细记录', 'Подробная лента пулла'),
     'btn_back': ('До підсумків пулу', 'Back to pull summary', 'Zur Pull-Übersicht', 'Torna al riepilogo del pull', 'Retour au résumé du pull', '返回本波总结', 'К итогам пулла'),
     'm_dir': ('Папка логів…', 'Logs folder…', 'Log-Ordner…', 'Cartella dei log…', 'Dossier des journaux…', '日志文件夹…', 'Папка логов…'),
@@ -410,6 +441,10 @@ class L:
         args = tuple(', '.join(str(x) for x in a) if isinstance(a, (list, tuple)) else (str(a) if isinstance(a, L) else a) for a in self.args)
         s = STR[self.key][LANGS.index(LANG)]
         return s % args if args else s.replace('%%', '%')
+
+
+def signed(n):
+    return ('+%d' % n) if n >= 0 else ('−%d' % -n)
 
 
 def tr(key, *args):
@@ -1739,6 +1774,16 @@ details small{display:block}
 .btn{min-height:44px;border-radius:10px;font-weight:700;font-size:14px}
 .menu{position:absolute;right:18px;top:58px;background:rgb(var(--panel));border-radius:12px;padding:6px;display:none;flex-direction:column;z-index:100;min-width:210px;box-shadow:0 10px 30px rgba(20,12,36,.35)}
 .menu.open{display:flex}
+.btnrow{display:flex;gap:8px}.btnrow .btn{flex:1}
+.grow{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:6px 4px;border-radius:8px;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.grow.sel{background:rgba(255,255,255,.08)}
+.badge.sm{width:26px;height:26px;font-size:10px}
+.gname{flex:0 0 84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gbar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.gbar span{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),#fff)}
+.gnum{flex:0 0 34px;text-align:right}
+.lnkrow{display:block;width:100%;background:none;border:0;padding:5px 0;color:inherit;font:inherit;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+.lnkrow:hover{text-decoration:underline}
 .menu label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:6px 10px}
 .menu input[type=color]{width:44px;height:28px;border:0;border-radius:8px;background:transparent;padding:0;cursor:pointer}
 .menu select{font:inherit;font-size:13px;color:#F4F0FB;background:rgba(255,255,255,.1);border:0;border-radius:8px;padding:6px 8px;max-width:150px}
@@ -1813,6 +1858,20 @@ function render(s) {
     h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small></div>';
   } else if (!s.pull) {
     h += '<div class="empty">' + esc(s.t.first) + '</div>';
+  } else if (s.show_sum && s.summary) {
+    const S = s.summary;
+    h += '<div class="head"><div><small>' + esc(s.t.sum_title) + '</small><h1>' + esc(S.title) + '</h1></div><div class="big ' + (S.ok === false ? 'minus' : 'plus') + '" style="font-size:26px;text-align:right">' + esc(S.time) + '<br><small>' + esc(S.result) + '</small></div></div>';
+    h += '<div class="stats">' + S.stats.map(q => '<div class="stat"><span>' + esc(q[0]) + '</span><b>' + esc(q[1]) + '</b></div>').join('') + '</div>';
+    h += '<div class="panel"><h2>' + esc(s.t.sum_group) + '</h2><small>' + esc(s.t.sum_cols) + '</small>'
+      + S.group.map(r => '<button class="grow' + (r.sel ? ' sel' : '') + '" data-a="do=sumpick&g=' + encodeURIComponent(r.g) + '"><span class="badge sm" style="background:' + r.bg + ';color:' + r.fg + '">' + esc(r.abbr) + (src => src ? '<img src="' + src + '" alt="" onerror="badIcon(this)">' : '')(r.icons.find(u => !badIcons.has(u))) + '</span>'
+        + '<span class="gname">' + esc(r.name) + '</span><span class="gbar"><span style="width:' + (r.score || 0) + '%"></span></span><b class="gnum">' + (r.score === null ? '—' : r.score) + '</b>'
+        + '<b class="gnum" style="color:' + (r.wcl === null ? 'inherit' : wclColor(r.wcl)) + '">' + (r.wcl === null ? '—' : (r.fc ? '≈' : '') + r.wcl) + '</b><b class="gnum ' + (r.deaths ? 'minus' : 'muted') + '">' + r.deaths + '</b></button>').join('') + '</div>';
+    h += '<div class="panel"><h2 class="minus">' + esc(s.t.sum_mistakes) + '</h2>' + (S.mistakes.length ? S.mistakes.map(m => '<div class="row"><span>' + esc(m[0]) + '<br><small>' + esc(m[2]) + '</small></span><b class="minus">' + sign(m[1]) + '</b></div>').join('') : '<small>' + esc(s.t.sum_none) + '</small>') + '</div>';
+    const P = S.player;
+    h += '<div class="panel"><h2>' + esc(P.title) + '</h2>' + (P.items.length ? P.items.map(m => '<div class="row"><span>' + esc(m[0]) + (m[2] ? '<br><small>' + esc(m[2]) + '</small>' : '') + '</span><b class="minus">' + sign(m[1]) + '</b></div>').join('') : '<small>' + esc(s.t.sum_none) + '</small>')
+      + (P.best ? '<button class="lnkrow plus" data-a="do=pullsel&i=' + P.best_n + '">' + esc(P.best) + '</button><button class="lnkrow minus" data-a="do=pullsel&i=' + P.worst_n + '">' + esc(P.worst) + '</button>' : '') + '</div>';
+    if (S.deaths.length) h += '<div class="panel"><h2 class="minus">' + esc(s.t.sum_deaths_title) + '</h2>' + S.deaths.map(d => '<button class="lnkrow" data-a="do=pullsel&i=' + d.n + '"><i>' + d.t + '</i> <b>' + esc(d.who) + '</b>' + (d.cause ? ' · <span class="muted">' + esc(d.cause) + '</span>' : '') + '</button>').join('') + '</div>';
+    h += '<div class="bottom"><button class="glass btn" data-a="do=sum">' + esc(s.t.sum_back) + '</button></div>';
   } else {
     h += '<div class="party">' + s.roster.map(r => '<button class="glass tile' + (r.sel ? ' sel' : '') + '" data-a="do=pick&g=' + encodeURIComponent(r.g) + '" aria-label="' + esc(r.name) + '">'
       + '<span class="badge" style="background:' + r.bg + ';color:' + r.fg + '">' + esc(r.abbr) + (src => src ? '<img src="' + src + '" alt="" onerror="badIcon(this)">' : '')(r.icons.find(u => !badIcons.has(u))) + '</span><span class="pts ' + cls(r.pts) + '">' + sign(r.pts) + '</span></button>').join('') + '</div>';
@@ -1847,7 +1906,7 @@ function render(s) {
       + (w.value !== null ? '<b class="wclv" style="color:' + wclColor(w.value) + '">' + (w.forecast ? '≈' : '') + w.value + '</b>' : '') + '</div>'
       + (w.links.length ? '<div class="links">' + w.links.map((l, i) => '<a class="glass lnk" title="' + esc(l[0]) + '" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('') + '</div>' : '') + '</div>';
     h += '<div class="bottom"><div class="scoreline"><span>' + esc(s.t.key_score) + '</span><b>' + esc(p.score_text) + '</b></div><div class="bar"><div style="width:' + p.score + '%"></div></div>'
-      + '<button class="glass btn" data-a="do=feed">' + esc(s.show_feed ? s.t.btn_back : s.t.btn_feed) + '</button></div>';
+      + '<div class="btnrow"><button class="glass btn" data-a="do=feed">' + esc(s.show_feed ? s.t.btn_back : s.t.btn_feed) + '</button><button class="glass btn" data-a="do=sum">' + esc(s.t.sum_btn) + '</button></div></div>';
   }
   document.getElementById('app').innerHTML = h;
 }
@@ -1888,7 +1947,7 @@ FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Te
          'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
 THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
-STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'up_auto', 'up_pick', 'upd_get')
+STATIC_KEYS = ('wcl_title', 'wcl_open', 'wa_open', 'wcl_id', 'wcl_secret', 'wcl_region', 'wcl_save', 'd_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back', 'sum_btn', 'sum_back', 'sum_title', 'sum_group', 'sum_cols', 'sum_mistakes', 'sum_deaths_title', 'sum_none', 'up_auto', 'up_pick', 'upd_get')
 
 
 class Controller:
@@ -1985,6 +2044,10 @@ class Controller:
                     self.engine.idle()
                 if self.engine.key_seq != self.key_seq:      # новый ключ или перезапуск: показываем последний пулл
                     self.key_seq, self.sel_pull, self.show_feed = self.engine.key_seq, None, False
+                    self.show_sum, self.sum_shown = False, False
+                k = self.engine.key
+                if k and k['t1'] is not None and k['ok'] is not None and not getattr(self, 'sum_shown', False):
+                    self.show_sum = self.sum_shown = True   # ключ закончился: один раз сами открываем итоги
                     self.wcl.result, self.wcl.code, self.wcl.status = {}, None, ''
                     self._prefetched = False
                 if not getattr(self, '_prefetched', True) and self.engine.key and self.engine.active:
@@ -2107,6 +2170,7 @@ class Controller:
                 if self.sel_pull >= n - 1:
                     self.sel_pull = None
             elif do == 'pullsel':
+                self.show_sum = False
                 try:
                     i = int(q.get('i', ['0'])[0]) - 1
                     self.sel_pull = None if i >= n - 1 else max(0, i)
@@ -2116,6 +2180,12 @@ class Controller:
                 self.sel_player = q.get('g', [''])[0]
             elif do == 'feed':
                 self.show_feed = not self.show_feed
+                self.show_sum = False
+            elif do == 'sum':
+                self.show_sum = not getattr(self, 'show_sum', False)
+                self.show_feed = False
+            elif do == 'sumpick':
+                self.sel_player = q.get('g', [''])[0]
             elif do == 'lang':
                 self.set_lang(q.get('v', ['en'])[0])
             elif do == 'theme':
@@ -2357,7 +2427,72 @@ class Controller:
                 'route': self._route_view(i),
                 'score': score or 0, 'score_text': '—' if score is None else tr('of100', score),
             }
+            out['show_sum'] = bool(getattr(self, 'show_sum', False))
+            if out['show_sum']:
+                out['summary'] = self._summary()
             return out
+
+    def _summary(self):
+        """Итоги ключа: результат, группа с логами, самые дорогие ошибки, разбор выбранного игрока и смерти."""
+        e, k = self.engine, self.engine.key
+        if k is None:
+            res, time_s = '', clock(e.pulls[-1].t1 - e.pulls[0].t0)
+        else:
+            end = k['t1'] if k['t1'] is not None else e.last_t
+            res = tr('sum_running') if k['t1'] is None else tr('sum_timed') if k['ok'] else tr('sum_depleted') if k['ok'] is False else tr('sum_left')
+            time_s = clock(end - k['t0'])
+        title = '%s +%s' % (k['name'], k['level']) if k else ''
+        kicked = sum(p.kicked for p in e.pulls)
+        passed = sum(p.passed for p in e.pulls)
+        deaths = [(d, p) for p in e.pulls for d in p.deaths]
+        order = {T: 0, H: 1}
+        guids = sorted({g for p in e.pulls for g in p.res}, key=lambda g: (order.get(e.players[g].role, 2), e.players[g].short))
+        group = []
+        for g in guids:
+            pl = e.players[g]
+            score, total = e.key_score(g)
+            w = self._wcl_view(pl)
+            group.append({'g': g, 'name': pl.short, 'abbr': cls_abbr(pl.cls), 'bg': CLASSES[pl.cls][2] if pl.cls in CLASSES else '#888', 'fg': CLASSES[pl.cls][3] if pl.cls in CLASSES else '#000',
+                          'icons': [u % CLASS_ICON[pl.cls] for u in ICON_URLS] if pl.cls in CLASS_ICON else [],
+                          'score': score, 'pts': total, 'wcl': w['value'], 'fc': bool(w.get('forecast')),
+                          'deaths': sum(1 for d, _p in deaths if d['g'] == g), 'sel': g == self.sel_player})
+        # самые дорогие ошибки: по видам, с тем, кто сколько потерял
+        cost = defaultdict(lambda: defaultdict(int))
+        for p in e.pulls:
+            for g, r in p.res.items():
+                for pts, _txt, kind in r['lines']:
+                    if pts < 0 and ('kn_' + kind) in STR:
+                        cost[kind][g] += pts
+        worst = sorted(cost.items(), key=lambda kv: sum(kv[1].values()))[:4]
+        mistakes = [(tr('kn_' + kind), sum(by.values()), ', '.join('%s −%d' % (e.players[g].short, -v) for g, v in sorted(by.items(), key=lambda x: x[1])))
+                    for kind, by in worst]
+        # выбранный игрок
+        me = self.sel_player
+        mine = defaultdict(int)
+        pulls = []
+        for p in e.pulls:
+            r = p.res.get(me)
+            if not r:
+                continue
+            pulls.append((r['pts'], p))
+            for pts, _txt, kind in r['lines']:
+                if pts < 0:
+                    mine[kind] += pts
+        top = sorted(mine.items(), key=lambda kv: kv[1])[:3]
+        player = {'title': tr('sum_player', e.players[me].short) if me in e.players else '',
+                  'items': [(tr('kn_' + kind) if ('kn_' + kind) in STR else kind, v, tr('tip_' + kind) if ('tip_' + kind) in STR else '') for kind, v in top],
+                  'best': '', 'worst': '', 'best_n': 0, 'worst_n': 0}
+        if pulls:
+            b = max(pulls, key=lambda x: x[0])
+            w_ = min(pulls, key=lambda x: x[0])
+            player.update(best=tr('sum_best', b[1].n, str(b[1].name), signed(b[0])), best_n=b[1].n,
+                          worst=tr('sum_worst', w_[1].n, str(w_[1].name), signed(w_[0])), worst_n=w_[1].n)
+        t0 = k['t0'] if k else e.pulls[0].t0
+        dl = [{'t': clock(d['t'] - t0), 'who': e.players[d['g']].short, 'cause': str(d['causes'][0]) if d['causes'] else '', 'n': p.n} for d, p in deaths][:10]
+        return {'title': title, 'result': res, 'time': time_s, 'ok': k['ok'] if k else None,
+                'stats': [(tr('sum_pulls'), str(len(e.pulls))), (tr('sum_deaths'), str(len(deaths))),
+                          (tr('sum_kicks'), tr('x_of_y', kicked, kicked + passed) if kicked + passed else str(kicked))],
+                'group': group, 'mistakes': mistakes, 'player': player, 'deaths': dl}
 
 
 def make_handler(ctl):

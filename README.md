@@ -63,6 +63,7 @@ From top to bottom:
 - **Live key parse**: a score out of 100 across all pulls of the key.
 - **Route map**: the dungeon map with pull numbers where the group fought. Click a number to open that pull. The open pull is highlighted.
 - **Warcraft Logs parse**: each player's percentile. During the key it's a forecast marked with `≈`; after the key it's the real value from the report.
+- **Key summary**: a button at the bottom of the window; it also opens by itself when the key ends. It shows the result and time, the group with each player's live parse, Warcraft Logs parse and deaths, the group's costliest mistakes with who lost how much, the selected player's top three mistakes with tips, their best and worst pull, and every death in the key. Clicking a pull or a death opens its breakdown.
 - **Detailed pull feed**: every event for the player with timestamps, plus a gear block (enchants, gems, trinkets, higher-level trinkets in bags).
 
 Trinkets in bags are visible for every group member who also runs M+ Coach. Out of combat, the addons share equipped and bag trinkets with each other. The game writes this data to disk on `/reload` or logout, so other players' bags show up in the program after your first `/reload`. For players without M+ Coach, only equipped gear from the combat log is visible.
