@@ -1737,7 +1737,7 @@ details small{display:block}
 .scoreline{display:flex;justify-content:space-between;font-size:12px;color:#D6CEE8}.scoreline b{color:#F4F0FB}
 .bar{height:6px;background:rgba(255,255,255,.14);border-radius:3px}.bar div{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.22) 0%,var(--accent) 72%,#fff 100%);transition:width .4s}
 .btn{min-height:44px;border-radius:10px;font-weight:700;font-size:14px}
-.menu{position:absolute;right:18px;top:58px;background:rgba(var(--panel),.95);border-radius:12px;padding:6px;display:none;flex-direction:column;z-index:5;min-width:210px;box-shadow:0 10px 30px rgba(20,12,36,.35)}
+.menu{position:absolute;right:18px;top:58px;background:rgb(var(--panel));border-radius:12px;padding:6px;display:none;flex-direction:column;z-index:100;min-width:210px;box-shadow:0 10px 30px rgba(20,12,36,.35)}
 .menu.open{display:flex}
 .menu label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:6px 10px}
 .menu input[type=color]{width:44px;height:28px;border:0;border-radius:8px;background:transparent;padding:0;cursor:pointer}
