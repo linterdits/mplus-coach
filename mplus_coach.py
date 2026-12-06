@@ -1,0 +1,1610 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""M+ Coach v0.20 — живой разбор пуллов по файлу WoWCombatLog.
+
+Запуск:  python mplus_coach.py            окно поверх игры, читает свежий лог
+         python mplus_coach.py --no-window --port 8765   только локальная страница, без окна
+         python mplus_coach.py --check F  разобрать файл F и напечатать итог в консоль
+Нужен только Python 3.9+ (стандартная библиотека). Программа ничего не пишет в игру
+и читает только файл лога из папки World of Warcraft/_retail_/Logs.
+
+Правила проекта (безопасный режим, их не отключить настройкой):
+- во время боя окно показывает только статус и таймер, разбор появляется после пулла;
+- программа не читает память клиента, не меняет файлы игры и ничего не нажимает за игрока;
+- никаких звуков и подсказок во время боя;
+- проект бесплатный, код открыт, пожертвования не принимаются.
+Лицензия: GNU AGPL-3.0 (часть данных о способностях взята из WoWAnalyzer, AGPL-3.0).
+"""
+import glob
+import http.server
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import webbrowser
+from collections import Counter, defaultdict, deque
+
+GAP = 5.0          # секунд без урона: пулл закончился
+GRACE = 3.0        # пауза между нажатиями, которая ещё не считается простоем
+CFG = os.path.join(os.path.expanduser('~'), '.mplus_coach.json')
+
+CLASSES = {  # ключ: (название, сокращение, цвет плашки, цвет текста)
+    'dk': ('Рыцарь смерти', 'РС', '#C41E3A', '#FFFFFF'), 'dh': ('Охотник на демонов', 'ОД', '#A330C9', '#FFFFFF'),
+    'dru': ('Друид', 'ДР', '#FF7C0A', '#14161A'), 'evo': ('Пробудитель', 'ПР', '#33937F', '#FFFFFF'),
+    'hun': ('Охотник', 'ОХ', '#AAD372', '#14161A'), 'mag': ('Маг', 'МГ', '#3FC7EB', '#14161A'),
+    'mnk': ('Монах', 'МН', '#00FF98', '#14161A'), 'pal': ('Паладин', 'ПЛ', '#F48CBA', '#14161A'),
+    'pri': ('Жрец', 'ЖР', '#FFFFFF', '#14161A'), 'rog': ('Разбойник', 'РЗ', '#FFF468', '#14161A'),
+    'sha': ('Шаман', 'ШМ', '#0070DD', '#FFFFFF'), 'wlk': ('Чернокнижник', 'ЧК', '#8788EE', '#14161A'),
+    'war': ('Воин', 'ВН', '#C69B6D', '#14161A'), '?': ('Игрок', '??', '#3A3F4B', '#FFFFFF'),
+}
+T, H, D = 'tank', 'healer', 'dps'
+SPECS = {  # specID: (класс, спек, роль)
+    250: ('dk', 'Кровь', T), 251: ('dk', 'Лёд', D), 252: ('dk', 'Нечестивость', D),
+    577: ('dh', 'Истребление', D), 581: ('dh', 'Месть', T), 1480: ('dh', 'Пожиратель', D),
+    102: ('dru', 'Баланс', D), 103: ('dru', 'Сила зверя', D), 104: ('dru', 'Страж', T), 105: ('dru', 'Исцеление', H),
+    1467: ('evo', 'Опустошитель', D), 1468: ('evo', 'Хранитель', H), 1473: ('evo', 'Насыщатель', D),
+    253: ('hun', 'Повелитель зверей', D), 254: ('hun', 'Стрельба', D), 255: ('hun', 'Выживание', D),
+    62: ('mag', 'Тайная магия', D), 63: ('mag', 'Огонь', D), 64: ('mag', 'Лёд', D),
+    268: ('mnk', 'Хмелевар', T), 269: ('mnk', 'Танцующий с ветром', D), 270: ('mnk', 'Ткач туманов', H),
+    65: ('pal', 'Свет', H), 66: ('pal', 'Защита', T), 70: ('pal', 'Воздаяние', D),
+    256: ('pri', 'Послушание', H), 257: ('pri', 'Свет', H), 258: ('pri', 'Тьма', D),
+    259: ('rog', 'Ликвидация', D), 260: ('rog', 'Головорез', D), 261: ('rog', 'Скрытность', D),
+    262: ('sha', 'Стихии', D), 263: ('sha', 'Совершенствование', D), 264: ('sha', 'Исцеление', H),
+    265: ('wlk', 'Колдовство', D), 266: ('wlk', 'Демонология', D), 267: ('wlk', 'Разрушение', D),
+    71: ('war', 'Оружие', D), 72: ('war', 'Неистовство', D), 73: ('war', 'Защита', T),
+}
+# Прерывания: spellID -> базовый кулдаун в секундах (сверено с таблицами WoWAnalyzer, кроме мага и чернокнижника)
+KICKS = {'183752': 15, '6552': 15, '1766': 15, '47528': 15, '2139': 24, '57994': 12, '96231': 15,
+         '106839': 15, '116705': 15, '147362': 24, '187707': 15, '351338': 20, '15487': 30,
+         '78675': 60, '19647': 24, '119914': 30}
+# Активная защита танков: spellID баффа (сверено с данными WoWAnalyzer)
+MIT = {'203819': 'Демонические шипы', '132404': 'Блок щитом', '132403': 'Щит праведника',
+       '192081': 'Железный мех', '215479': 'Шаркающий шаг', '195181': 'Костяной щит'}
+# Расовые способности: spellID -> (название, тип, кулдаун). Тип: C усиление, D защита, U утилити.
+# ID и кулдауны из открытых данных WoWAnalyzer; «Огненная кровь» и «Набор хитростей» взяты по памяти.
+RACIALS = {
+    '26297': ('Berserking', 'C', 180), '20572': ('Blood Fury', 'C', 120), '33697': ('Blood Fury', 'C', 120),
+    '33702': ('Blood Fury', 'C', 120), '274738': ('Ancestral Call', 'C', 120), '255647': ("Light's Judgment", 'C', 150),
+    '260364': ('Arcane Pulse', 'C', 180), '436344': ('Azerite Surge', 'C', 120), '1237885': ('Thorn Bloom', 'C', 180),
+    '265221': ('Fireblood', 'C', 120), '312411': ('Bag of Tricks', 'C', 90),
+    '20594': ('Stoneform', 'D', 120), '291944': ('Regeneratin', 'D', 150), '59545': ('Gift of the Naaru', 'D', 120),
+    '59543': ('Gift of the Naaru', 'D', 120), '59548': ('Gift of the Naaru', 'D', 120), '121093': ('Gift of the Naaru', 'D', 120),
+    '59542': ('Gift of the Naaru', 'D', 120), '59544': ('Gift of the Naaru', 'D', 120), '59547': ('Gift of the Naaru', 'D', 120),
+    '28880': ('Gift of the Naaru', 'D', 120),
+    '59752': ('Will to Survive', 'U', 180), '58984': ('Shadowmeld', 'U', 120), '20549': ('War Stomp', 'U', 90),
+    '107079': ('Quaking Palm', 'U', 120), '287712': ('Haymaker', 'U', 150), '255654': ('Bull Rush', 'U', 120),
+    '7744': ('Will of the Forsaken', 'U', 180), '68992': ('Darkflight', 'U', 120), '69179': ('Arcane Torrent', 'U', 120),
+    '25046': ('Arcane Torrent', 'U', 120), '50613': ('Arcane Torrent', 'U', 120), '129597': ('Arcane Torrent', 'U', 120),
+    '80483': ('Arcane Torrent', 'U', 120), '202719': ('Arcane Torrent', 'U', 120), '155145': ('Arcane Torrent', 'U', 120),
+    '28730': ('Arcane Torrent', 'U', 120), '232633': ('Arcane Torrent', 'U', 120),
+}
+# Кулдауны и защитные способности по спекам: specID -> {spellID: [название, тип, кулдаун]}.
+# Собрано из открытых таблиц WoWAnalyzer (github.com/WoWAnalyzer/WoWAnalyzer, лицензия AGPL-3.0), базовые кулдауны без талантов.
+ABIL = {62:{"365350":["Arcane Surge","C",90],"12051":["Evocation","C",45],"205025":["Presence of Mind","C",45],"11426":["Ice Barrier","D",30],"235313":["Blazing Barrier","D",30],"235450":["Prismatic Barrier","D",30],"45438":["Ice Block","D",240]},63:{"153561":["Meteor","C",30],"190319":["Combustion","C",60],"11426":["Ice Barrier","D",30],"235313":["Blazing Barrier","D",30],"235450":["Prismatic Barrier","D",30],"45438":["Ice Block","D",240]},64:{"11426":["Ice Barrier","D",30],"235313":["Blazing Barrier","D",30],"235450":["Prismatic Barrier","D",30],"45438":["Ice Block","D",240]},65:{"498":["Divine Protection","D",60],"31884":["Avenging Wrath","C",120],"6940":["Blessing of Sacrifice","C",60],"375576":["Divine Toll","C",45],"31821":["Aura Mastery","C",150],"216331":["Avenging Crusader","C",60],"1289728":["Holy Armaments","C",60],"432472":["Sacred Weapon","C",60],"1241275":["Tyr's Deliverance","C",90]},66:{"432459":["Holy Armaments","C",60],"432472":["Sacred Weapon","C",60],"31850":["Ardent Defender","D",120],"86659":["Guardian of Ancient Kings","D",300],"212641":["Guardian of Ancient Kings","D",300],"31884":["Avenging Wrath","C",120],"389539":["Sentinel","C",120],"471195":["Lay on Hands","D",600],"204018":["Blessing of Spellwarding","D",180],"642":["Divine Shield","D",300],"633":["Lay on Hands","D",600],"375576":["Divine Toll","C",60]},70:{"255937":["Wake of Ashes","C",30],"31884":["Avenging Wrath","C",60],"343527":["Execution Sentence","C",60],"375576":["Divine Toll","C",30],"642":["Divine Shield","D",210],"403876":["Divine Protection","D",63]},71:{"107574":["Avatar","C",90],"97462":["Rallying Cry","D",180]},72:{"1719":["Recklessness","C",90],"446035":["Bladestorm","C",90],"107574":["Avatar","C",90],"376079":["Champion's Spear","C",90],"385059":["Odyn's Fury","C",45],"184364":["Enraged Regeneration","D",120],"97462":["Rallying Cry","D",180]},73:{"376079":["Champion's Spear","C",90],"1160":["Demoralizing Shout","D",45],"871":["Shield Wall","D",180],"107574":["Avatar","C",90],"228920":["Ravager","C",90],"385954":["Shield Charge","C",45],"436358":["Demolish","C",45]},102:{"205636":["Force of Nature","C",60],"202770":["Fury of Elune","C",60],"22842":["Frenzied Regeneration","D",36],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300],"29166":["Innervate","C",180]},103:{"102543":["Incarnation: Avatar of Ashamane","C",180],"106951":["Berserk","C",180],"391528":["Convoke the Spirits","C",60],"5217":["Tiger's Fury","C",30],"274837":["Feral Frenzy","C",30],"1243807":["Frantic Frenzy","C",45],"61336":["Survival Instincts","D",180],"22842":["Frenzied Regeneration","D",36],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300],"29166":["Innervate","C",180]},104:{"61336":["Survival Instincts","D",180],"50334":["Berserk","C",180],"102558":["Incarnation: Guardian of Ursoc","C",180],"155835":["Bristling Fur","C",40],"204066":["Lunar Beam","C",60],"1252871":["Red Moon","C",30],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300],"29166":["Innervate","C",180]},105:{"132158":["Nature's Swiftness","C",60],"102342":["Ironbark","C",90],"33891":["Incarnation: Tree of Life","C",180],"29166":["Innervate","C",180],"22842":["Frenzied Regeneration","D",36],"22812":["Barkskin","D",45],"108291":["Heart of the Wild","C",300],"108292":["Heart of the Wild","C",300],"108293":["Heart of the Wild","C",300],"108294":["Heart of the Wild","C",300]},250:{"48792":["Icebound Fortitude","D",120],"55233":["Vampiric Blood","D",90],"48707":["Anti-Magic Shell","D",40],"51052":["Anti-Magic Zone","D",180],"145629":["Anti-Magic Zone","D",180],"48743":["Death Pact","D",120],"49039":["Lichborne","D",120],"1263824":["Consumption","D",30]},251:{"51271":["Pillar of Frost","C",60],"47568":["Empower Rune Weapon","C",120],"1249658":["Breath of Sindragosa","C",120],"279302":["Frostwyrm's Fury","C",180],"439843":["Reaper's Mark","C",30],"48707":["Anti-Magic Shell","D",60],"48792":["Icebound Fortitude","D",120],"51052":["Anti-Magic Zone","D",180],"145629":["Anti-Magic Zone","D",180],"49039":["Lichborne","D",90]},252:{"1247378":["Putrefy","C",30],"1233448":["Dark Transformation","C",45],"42650":["Army of the Dead","C",90],"48792":["Icebound Fortitude","D",120],"48707":["Anti-Magic Shell","D",40],"51052":["Anti-Magic Zone","D",180],"145629":["Anti-Magic Zone","D",180],"49039":["Lichborne","D",120],"48743":["Death Pact","D",120]},253:{"19574":["Bestial Wrath","C",90],"186265":["Aspect of the Turtle","D",180],"109304":["Exhilaration","D",60],"264735":["Survival of the Fittest","D",120]},254:{"288613":["Trueshot","C",90],"109304":["Exhilaration","D",60],"186265":["Aspect of the Turtle","D",180],"264735":["Survival of the Fittest","D",120]},255:{"1253859":["Takedown","C",90],"109304":["Exhilaration","D",60],"264735":["Survival of the Fittest","D",120],"186265":["Aspect of the Turtle","D",180]},256:{"472433":["Evangelism","C",90],"421453":["Ultimate Penitence","C",240],"33206":["Pain Suppression","D",180],"19236":["Desperate Prayer","D",90],"62618":["Power Word: Barrier","C",180],"586":["Fade","D",30],"10060":["Power Infusion","C",120]},257:{"19236":["Desperate Prayer","D",90],"200183":["Apotheosis","C",120],"64843":["Divine Hymn","C",120],"64844":["Divine Hymn","C",120]},258:{"228260":["Voidform","C",120],"451235":["Voidwraith","C",180],"10060":["Power Infusion","C",120],"47585":["Dispersion","D",120],"19236":["Desperate Prayer","D",90],"586":["Fade","D",30]},259:{"385627":["Kingsbane","C",60]},260:{"13750":["Adrenaline Rush","C",180],"469779":["Thistle Tea","C",60],"1298826":["Thistle Tea","C",60],"271877":["Blade Rush","C",54],"51690":["Killing Spree","C",180],"1277933":["Preparation","C",240],"31224":["Cloak of Shadows","D",120],"185311":["Crimson Vial","D",30],"5277":["Evasion","D",120]},261:{"121471":["Shadow Blades","C",90],"426591":["Goremaw's Bite","C",45],"1856":["Vanish","C",120],"1264764":["Shuriken Tornado","C",60],"31224":["Cloak of Shadows","D",120],"185311":["Crimson Vial","D",30],"5277":["Evasion","D",120]},262:{"114050":["Ascendance","C",180],"191634":["Stormkeeper","C",60],"443454":["Ancestral Swiftness","C",30],"108271":["Astral Shift","D",120],"198103":["Earth Elemental","D",180]},263:{"197214":["Sundering","C",30],"384352":["Doom Winds","C",60],"114051":["Ascendance","C",180],"108271":["Astral Shift","D",120],"198103":["Earth Elemental","D",180]},264:{"114052":["Ascendance","C",180],"108280":["Healing Tide Totem","C",180],"98008":["Spirit Link Totem","C",180],"30884":["Nature's Guardian","D",45],"108271":["Astral Shift","D",120],"198103":["Earth Elemental","D",180]},265:{"1257052":["Dark Harvest","C",60],"205180":["Summon Darkglare","C",120],"442726":["Malevolence","C",60],"108416":["Dark Pact","D",45],"104773":["Unending Resolve","D",180]},266:{"265187":["Summon Demonic Tyrant","C",60],"264130":["Power Siphon","C",30],"1276452":["Grimoire: Imp Lord","C",120],"1276467":["Grimoire: Fel Ravager","C",120],"1276672":["Summon Doomguard","C",120],"108416":["Dark Pact","D",45],"104773":["Unending Resolve","D",180]},267:{"1122":["Summon Infernal","C",90],"442726":["Malevolence","C",60],"108416":["Dark Pact","D",45],"104773":["Unending Resolve","D",180]},269:{"122470":["Touch of Karma","D",90],"1249625":["Zenith","C",90],"123904":["Invoke Xuen, the White Tiger","C",90],"392983":["Strike of the Windlord","C",35],"1248989":["Celestial Conduit","C",90],"115203":["Fortifying Brew","D",120],"120954":["Fortifying Brew","D",120],"1243287":["Diffuse Magic","D",90]},270:{"116680":["Thunder Focus Tea","C",30],"322118":["Invoke Yu'lon, the Jade Serpent","C",60],"325197":["Invoke Chi-Ji, the Red Crane","C",60],"443028":["Celestial Conduit","C",90],"115310":["Revival","C",150],"388615":["Restoral","C",150],"116849":["Life Cocoon","C",75],"115203":["Fortifying Brew","D",90],"120954":["Fortifying Brew","D",90]},577:{"258860":["Essence Break","C",40],"198013":["Eye Beam","C",40],"452497":["Abyssal Gaze","C",40],"370965":["The Hunt","C",90],"198589":["Blur","D",60],"196718":["Darkness","D",300]},581:{"204021":["Fiery Brand","D",60],"196718":["Darkness","D",300]},1467:{"375087":["Dragonrage","C",120],"370553":["Tip the Scales","C",90],"363916":["Obsidian Scales","D",90]},1468:{"357170":["Time Dilation","D",60],"363534":["Rewind","C",180],"359816":["Dream Flight","C",120],"370537":["Stasis","C",90],"370564":["Stasis","C",90],"370553":["Tip the Scales","C",90],"363916":["Obsidian Scales","D",90]},1473:{"442204":["Breath of Eons","C",120],"403631":["Breath of Eons","C",120],"404977":["Time Skip","C",180],"408233":["Bestow Weyrnstone","C",60],"370553":["Tip the Scales","C",90],"363916":["Obsidian Scales","D",90]},1480:{"1245412":["Voidblade","C",30],"1245483":["Pierce the Veil","C",30],"1246167":["The Hunt","C",90],"1259431":["Predator's Wake","C",90],"198589":["Blur","D",60],"196718":["Darkness","D",300]}}
+ABIL[581]['187827'] = ['Metamorphosis', 'D', 120]
+ABIL[577].setdefault('191427', ['Metamorphosis', 'C', 120])
+# Все защитные, контролирующие и вспомогательные способности всех спеков (по данным WoWAnalyzer): что нажимала группа.
+UTIL = {"1247378":["Putrefy","C"],"1233448":["Dark Transformation","C"],"42650":["Army of the Dead","C"],"48792":["Icebound Fortitude","D"],"48707":["Anti-Magic Shell","D"],"51052":["Anti-Magic Zone","D"],"145629":["Anti-Magic Zone","D"],"49039":["Lichborne","D"],"48743":["Death Pact","D"],"444347":["Death Charge","U"],"47528":["Mind Freeze","U"],"48265":["Death's Advance","U"],"212552":["Wraith Walk","U"],"221562":["Asphyxiate","U"],"45524":["Chains of Ice","U"],"111673":["Control Undead","U"],"61999":["Raise Ally","U"],"49576":["Death Grip","U"],"56222":["Dark Command","U"],"207167":["Blinding Sleet","U"],"51271":["Pillar of Frost","C"],"47568":["Empower Rune Weapon","C"],"1249658":["Breath of Sindragosa","C"],"279302":["Frostwyrm's Fury","C"],"3714":["Path of Frost","U"],"55233":["Vampiric Blood","D"],"1263824":["Consumption","D"],"1263569":["Abomination Limb","U"],"122470":["Touch of Karma","D"],"1249625":["Zenith","C"],"123904":["Invoke Xuen, the White Tiger","C"],"392983":["Strike of the Windlord","C"],"1248989":["Celestial Conduit","C"],"116844":["Ring of Peace","U"],"119381":["Leg Sweep","U"],"115078":["Paralysis","U"],"116095":["Disable","U"],"109132":["Roll","U"],"115008":["Chi Torpedo","U"],"101545":["Flying Serpent Kick","U"],"116841":["Tiger's Lust","U"],"101643":["Transcendence","U"],"119996":["Transcendence: Transfer","U"],"116670":["Vivify","U"],"218164":["Detox","U"],"116705":["Spear Hand Strike","U"],"115546":["Provoke","U"],"115203":["Fortifying Brew","D"],"120954":["Fortifying Brew","D"],"1243287":["Diffuse Magic","D"],"116680":["Thunder Focus Tea","C"],"322118":["Invoke Yu'lon, the Jade Serpent","C"],"325197":["Invoke Chi-Ji, the Red Crane","C"],"443028":["Celestial Conduit","C"],"115310":["Revival","C"],"388615":["Restoral","C"],"116849":["Life Cocoon","C"],"115450":["Detox","U"],"199483":["Camouflage","U"],"1253859":["Takedown","C"],"109304":["Exhilaration","D"],"264735":["Survival of the Fittest","D"],"186265":["Aspect of the Turtle","D"],"186289":["Aspect of the Eagle","U"],"186257":["Aspect of the Cheetah","U"],"190925":["Harpoon","U"],"187707":["Muzzle","U"],"781":["Disengage","U"],"187650":["Freezing Trap","U"],"195645":["Wing Clip","U"],"34477":["Misdirection","U"],"257284":["Hunter's Mark","U"],"264667":["Primal Rage","U"],"272678":["Primal Rage","U"],"272682":["Master's Call","U"],"883":["Call Pet 1","U"],"83242":["Call Pet 2","U"],"83243":["Call Pet 3","U"],"83244":["Call Pet 4","U"],"83245":["Call Pet 5","U"],"2641":["Dismiss Pet","U"],"19577":["Intimidation","U"],"136":["Mend Pet","U"],"19574":["Bestial Wrath","C"],"5116":["Concussive Shot","U"],"147362":["Counter Shot","U"],"187698":["Tar Trap","U"],"5384":["Feign Death","U"],"1543":["Flare","U"],"288613":["Trueshot","C"],"19801":["Tranquilizing Shot","U"],"466904":["Harrier's Cry","U"],"474421":["Intimidation","U"],"853":["Hammer of Justice","U"],"642":["Divine Shield","D"],"498":["Divine Protection","D"],"4987":["Cleanse","U"],"633":["Lay on Hands","U"],"471195":["Lay on Hands","U"],"1044":["Blessing of Freedom","U"],"317920":["Concentration Aura","U"],"465":["Devotion Aura","U"],"32223":["Crusader Aura","U"],"10326":["Turn Evil","U"],"190784":["Divine Steed","U"],"96231":["Rebuke","U"],"115750":["Blinding Light","U"],"31884":["Avenging Wrath","C"],"1022":["Blessing of Protection","U"],"6940":["Blessing of Sacrifice","C"],"375576":["Divine Toll","C"],"53563":["Beacon of Light","U"],"31821":["Aura Mastery","C"],"216331":["Avenging Crusader","C"],"156910":["Beacon of Faith","U"],"1289728":["Holy Armaments","C"],"432472":["Sacred Weapon","C"],"1241275":["Tyr's Deliverance","C"],"432459":["Holy Armaments","C"],"31850":["Ardent Defender","D"],"86659":["Guardian of Ancient Kings","D"],"212641":["Guardian of Ancient Kings","D"],"389539":["Sentinel","C"],"204018":["Blessing of Spellwarding","D"],"213644":["Cleanse Toxins","U"],"62124":["Hand of Reckoning","U"],"391054":["Intercession","U"],"255937":["Wake of Ashes","C"],"343527":["Execution Sentence","C"],"403876":["Divine Protection","D"],"5502":["Sense Undead","U"],"185313":["Shadow Dance","C"],"121471":["Shadow Blades","C"],"426591":["Goremaw's Bite","C"],"280719":["Secret Technique","C"],"1856":["Vanish","C"],"1264764":["Shuriken Tornado","C"],"31224":["Cloak of Shadows","D"],"185311":["Crimson Vial","D"],"5277":["Evasion","D"],"1966":["Feint","D"],"36554":["Shadowstep","U"],"2983":["Sprint","U"],"57934":["Tricks of the Trade","U"],"2094":["Blind","U"],"1833":["Cheap Shot","U"],"1725":["Distract","U"],"1766":["Kick","U"],"408":["Kidney Shot","U"],"114018":["Shroud of Concealment","U"],"6770":["Sap","U"],"1804":["Pick Lock","U"],"921":["Pick Pocket","U"],"343160":["Premeditation","U"],"13750":["Adrenaline Rush","C"],"469779":["Thistle Tea","C"],"1298826":["Thistle Tea","C"],"271877":["Blade Rush","C"],"51690":["Killing Spree","C"],"381989":["Keep It Rolling","C"],"1277933":["Preparation","C"],"195457":["Grappling Hook","U"],"1776":["Gouge","U"],"5938":["Shiv","U"],"385627":["Kingsbane","C"],"357170":["Time Dilation","D"],"363534":["Rewind","C"],"359816":["Dream Flight","C"],"370537":["Stasis","C"],"370564":["Stasis","C"],"370553":["Tip the Scales","C"],"374251":["Cauterizing Flame","U"],"374227":["Zephyr","U"],"358385":["Landslide","U"],"365585":["Expunge","U"],"351338":["Quell","U"],"1264378":["Unravel","U"],"372048":["Oppressing Roar","U"],"370665":["Rescue","U"],"374968":["Time Spiral","U"],"406732":["Spatial Paradox","U"],"358267":["Hover","U"],"390386":["Fury of the Aspects","U"],"368970":["Tail Swipe","U"],"357214":["Wing Buffet","U"],"363916":["Obsidian Scales","D"],"442204":["Breath of Eons","C"],"403631":["Breath of Eons","C"],"404977":["Time Skip","C"],"408233":["Bestow Weyrnstone","C"],"375087":["Dragonrage","C"],"153561":["Meteor","C"],"190319":["Combustion","C"],"11426":["Ice Barrier","D"],"235313":["Blazing Barrier","D"],"235450":["Prismatic Barrier","D"],"45438":["Ice Block","D"],"113724":["Ring of Frost","U"],"212653":["Shimmer","U"],"475":["Remove Curse","U"],"30449":["Spellsteal","U"],"342245":["Alter Time","U"],"414664":["Mass Invisibility","U"],"55342":["Mirror Image","U"],"110959":["Greater Invisibility","U"],"383121":["Mass Polymorph","U"],"365350":["Arcane Surge","C"],"12051":["Evocation","C"],"205025":["Presence of Mind","C"],"472433":["Evangelism","C"],"421453":["Ultimate Penitence","C"],"33206":["Pain Suppression","D"],"19236":["Desperate Prayer","D"],"62618":["Power Word: Barrier","C"],"527":["Purify","U"],"32375":["Mass Dispel","U"],"528":["Dispel Magic","U"],"121536":["Angelic Feather","U"],"586":["Fade","D"],"73325":["Leap of Faith","U"],"605":["Mind Control","U"],"205364":["Dominate Mind","U"],"9484":["Shackle Horror","U"],"8122":["Psychic Scream","U"],"1706":["Levitate","U"],"10060":["Power Infusion","C"],"200183":["Apotheosis","C"],"64843":["Divine Hymn","C"],"64844":["Divine Hymn","C"],"47788":["Guardian Spirit","U"],"27827":["Spirit of Redemption","U"],"21562":["Power Word: Fortitude","U"],"228260":["Voidform","C"],"451235":["Voidwraith","C"],"47585":["Dispersion","D"],"15487":["Silence","U"],"15286":["Vampiric Embrace","U"],"453":["Mind Soothe","U"],"2096":["Mind Vision","U"],"213634":["Purify Disease","U"],"232698":["Shadowform","U"],"2006":["Resurrection","U"],"132158":["Nature's Swiftness","C"],"102342":["Ironbark","C"],"33891":["Incarnation: Tree of Life","C"],"29166":["Innervate","C"],"22842":["Frenzied Regeneration","D"],"5211":["Mighty Bash","U"],"99":["Incapacitating Roar","U"],"33786":["Cyclone","U"],"2637":["Hibernate","U"],"61391":["Typhoon","U"],"102359":["Mass Entanglement","U"],"339":["Entangling Roots","U"],"102793":["Ursol's Vortex","U"],"2908":["Soothe","U"],"22812":["Barkskin","D"],"102401":["Wild Charge","U"],"102383":["Wild Charge","U"],"49376":["Wild Charge","U"],"16979":["Wild Charge","U"],"102417":["Wild Charge","U"],"106898":["Stampeding Roar","U"],"77764":["Stampeding Roar","U"],"77761":["Stampeding Roar","U"],"108291":["Heart of the Wild","C"],"108292":["Heart of the Wild","C"],"108293":["Heart of the Wild","C"],"108294":["Heart of the Wild","C"],"2782":["Remove Corruption","U"],"20484":["Rebirth","U"],"6795":["Growl","U"],"22570":["Maim","U"],"106839":["Skull Bash","U"],"93985":["Skull Bash","U"],"1850":["Dash","U"],"252216":["Tiger Dash","U"],"61336":["Survival Instincts","D"],"50334":["Berserk","C"],"102558":["Incarnation: Guardian of Ursoc","C"],"155835":["Bristling Fur","C"],"204066":["Lunar Beam","C"],"1252871":["Red Moon","C"],"205636":["Force of Nature","C"],"202770":["Fury of Elune","C"],"78675":["Solar Beam","U"],"102543":["Incarnation: Avatar of Ashamane","C"],"106951":["Berserk","C"],"391528":["Convoke the Spirits","C"],"5217":["Tiger's Fury","C"],"274837":["Feral Frenzy","C"],"1243807":["Frantic Frenzy","C"],"1244258":["Chomp","C"],"5215":["Prowl","U"],"102547":["Prowl","U"],"50769":["Revive","U"],"193753":["Dreamwalk","U"],"202168":["Impending Victory","D"],"107574":["Avatar","C"],"386208":["Defensive Stance","D"],"23920":["Spell Reflection","D"],"97462":["Rallying Cry","D"],"384110":["Wrecking Throw","U"],"64382":["Shattering Throw","U"],"100":["Charge","U"],"52174":["Heroic Leap","U"],"3411":["Intervene","U"],"107570":["Storm Bolt","U"],"6552":["Pummel","U"],"18499":["Berserker Rage","U"],"57755":["Heroic Throw","U"],"5246":["Intimidating Shout","U"],"12323":["Piercing Howl","U"],"1715":["Hamstring","U"],"6673":["Battle Shout","U"],"355":["Taunt","U"],"1719":["Recklessness","C"],"385059":["Odyn's Fury","C"],"184364":["Enraged Regeneration","D"],"1244088":["Interpose","U"],"46968":["Shockwave","U"],"384100":["Berserker Shout","U"],"34428":["Victory Rush","U"],"2565":["Shield Block","D"],"147833":["Intervene","U"],"316531":["Intervene","U"],"1160":["Demoralizing Shout","D"],"386071":["Disrupting Shout","U"],"871":["Shield Wall","D"],"385954":["Shield Charge","C"],"1257052":["Dark Harvest","C"],"205180":["Summon Darkglare","C"],"442726":["Malevolence","C"],"111400":["Burning Rush","U"],"234153":["Drain Life","U"],"6789":["Mortal Coil","U"],"20707":["Soulstone","U"],"111771":["Demonic Gateway","U"],"108503":["Grimoire of Sacrifice","U"],"710":["Banish","U"],"6201":["Create Healthstone","U"],"29893":["Create Soulwell","U"],"1098":["Enslave Demon","U"],"126":["Eye of Kilrogg","U"],"5782":["Fear","U"],"1714":["Curse of Tongues","U"],"702":["Curse of Weakness","U"],"440057":["Curse of the Satyr","U"],"334275":["Curse of Exhaustion","U"],"755":["Health Funnel","U"],"688":["Summon Imp","U"],"697":["Summon Voidwalker","U"],"712":["Summon Succubus","U"],"691":["Summon Felhunter","U"],"30283":["Shadowfury","U"],"5697":["Unending Breath","U"],"5484":["Howl of Terror","U"],"119905":["Singe Magic","U"],"108416":["Dark Pact","D"],"104773":["Unending Resolve","D"],"333889":["Fel Domination","U"],"48018":["Demonic Circle Summon","U"],"48020":["Demonic Circle Teleport","U"],"385899":["Soulburn","U"],"265187":["Summon Demonic Tyrant","C"],"264130":["Power Siphon","C"],"1276452":["Grimoire: Imp Lord","C"],"1276467":["Grimoire: Fel Ravager","C"],"1276672":["Summon Doomguard","C"],"30146":["Summon Felguard","U"],"1122":["Summon Infernal","C"],"187827":["Metamorphosis","D"],"204021":["Fiery Brand","D"],"203720":["Demon Spikes","D"],"202137":["Sigil of Silence","U"],"202138":["Sigil of Chains","U"],"207407":["Soul Carver","U"],"189110":["Infernal Strike","U"],"204157":["Throw Glaive","U"],"183752":["Disrupt","U"],"185245":["Torment","U"],"188501":["Spectral Sight","U"],"179057":["Chaos Nova","U"],"278326":["Consume Magic","U"],"196718":["Darkness","D"],"207684":["Sigil of Misery","U"],"442294":["Reaver's Glaive","C"],"258860":["Essence Break","C"],"195072":["Fel Rush","U"],"198013":["Eye Beam","C"],"452497":["Abyssal Gaze","C"],"370965":["The Hunt","C"],"200166":["Metamorphosis","C"],"198589":["Blur","D"],"1234796":["Shift","U"],"1245412":["Voidblade","C"],"1245483":["Pierce the Veil","C"],"1246167":["The Hunt","C"],"1259431":["Predator's Wake","C"],"114052":["Ascendance","C"],"108280":["Healing Tide Totem","C"],"98008":["Spirit Link Totem","C"],"30884":["Nature's Guardian","D"],"212048":["Ancestral Vision","U"],"77130":["Purify Spirit","U"],"2825":["Bloodlust","U"],"32182":["Heroism","U"],"462854":["Skyfury","U"],"2645":["Ghost Wolf","U"],"108271":["Astral Shift","D"],"21169":["Reincarnation","D"],"198103":["Earth Elemental","D"],"57994":["Wind Shear","U"],"51886":["Cleanse Spirit","U"],"79206":["Spiritwalker's Grace","U"],"370":["Purge","U"],"378773":["Greater Purge","U"],"58875":["Spirit Walk","U"],"192063":["Gust of Wind","U"],"51514":["Hex","U"],"108287":["Totemic Projection","U"],"192058":["Capacitor Totem","U"],"8143":["Tremor Totem","U"],"192077":["Wind Rush Totem","U"],"51485":["Earthgrab Totem","U"],"383013":["Poison Cleansing Totem","U"],"2484":["Earthbind Totem","U"],"1221348":["Surging Totem Recall","U"],"114050":["Ascendance","C"],"191634":["Stormkeeper","C"],"196884":["Feral Lunge","U"],"197214":["Sundering","C"],"1218090":["Primordial Storm","C"],"384352":["Doom Winds","C"],"114051":["Ascendance","C"]}
+# Опасные способности подземелий Midnight Season 2 по обзорам Wowhead (важные прерывания, рассеивания,
+# развеивания, от чего уклоняться и что останавливать контролем). Названия приходят из лога на языке клиента.
+DANGER_SRC = {
+    'Murder Row': {'kick': (1216570, 1201554, 1264106, 1214922, 1214980, 474375), 'dispel': (1217633, 1228198, 474515, 474740, 1217973), 'purge': (1216970,), 'avoid': (1218347, 474234, 1217384, 1253811, 1295453, 474765, 1266241)},
+    'The Blinding Vale': {'kick': (1301834, 1235616, 1238294, 1236658, 1239821, 1247669), 'avoid': (1261011, 1234850, 1236746)},
+    'Voidscar Arena': {'kick': (1298899, 1299938, 1249621, 1233398, 1310324), 'dispel': (1250043, 1289258, 1263971), 'purge': (1310319,), 'avoid': (1222098, 1300259, 1226031, 1226120, 1227197, 1264191)},
+    'Ruby Life Pools': {'kick': (372743, 372808, 1305955, 373017), 'dispel': (1305234, 392641, 381515, 381512), 'purge': (373972, 391031), 'avoid': (396044, 372851, 372107, 381525, 372820, 384773, 373087)},
+    'Altar of Fangs': {'kick': (1294557, 1310358, 1307567), 'dispel': (1294569, 1296069, 1307571, 1307567), 'purge': (1306333,), 'avoid': (1296058, 1299130, 1301114, 1287811), 'cc': (1306385,)},
+    'Den of Nalorakk': {'kick': (1239352, 1297696, 1309919, 1235829, 1297778), 'dispel': (1238801, 1234846, 1239860, 1235549), 'purge': (1238053, 1246865), 'avoid': (1234021, 1235129, 1235405, 1234314, 1297792)},
+    'Temple of Sethraliss': {'kick': (1308100, 1314082, 267027, 1303535, 268013), 'dispel': (1308148, 1296052, 1310739), 'avoid': (264172, 264206, 1288864, 1289589, 1291815, 1290531, 1300684, 1302826, 1289602, 1289109)},
+    "Kings' Rest": {'kick': (269972, 270920, 270901, 267763, 270492, 267273, 269369), 'dispel': (276031, 271564, 1298104, 270492, 1303490), 'purge': (269935, 269976, 1297763, 1296671, 270901), 'avoid': (1303267,)},
+}
+DANGER = {k: set() for k in ('kick', 'dispel', 'purge', 'avoid', 'cc')}
+for _kinds in DANGER_SRC.values():
+    for _k, _ids in _kinds.items():
+        DANGER[_k].update(str(x) for x in _ids)
+DMG = {'SWING_DAMAGE', 'SPELL_DAMAGE', 'SPELL_PERIODIC_DAMAGE', 'RANGE_DAMAGE', 'ENVIRONMENTAL_DAMAGE',
+       'SPELL_BUILDING_DAMAGE', 'DAMAGE_SHIELD', 'DAMAGE_SPLIT'}
+# Экипировка из COMBATANT_INFO: (предмет, уровень, (зачарования), (бонусы), (камни)), слоты идут по порядку инвентаря.
+GEAR = re.compile(r'\((\d+),(\d+),\(([\d,]*)\),\(([\d,]*)\),\(([\d,]*)\)\)')
+ENCH_SLOTS = (4, 6, 7, 10, 11, 15)   # грудь, ноги, обувь, кольца, оружие: список слотов по данным WoWAnalyzer для Midnight
+GEM_SLOTS = (1, 10, 11)              # шея и кольца: по одному гнезду
+TS = re.compile(r'(\d+):(\d+):(\d+(?:\.\d+)?)')
+GUIDP = ('Player-', 'Creature-', 'Pet-', 'Vehicle-', 'GameObject-', '0000000000000000')
+
+
+def split_fields(s):
+    parts = s.split(',')
+    if '"' not in s:
+        return parts
+    out, buf = [], None
+    for p in parts:
+        if buf is None:
+            if p.startswith('"') and not (len(p) > 1 and p.endswith('"')):
+                buf = p
+            else:
+                out.append(p[1:-1] if p.startswith('"') else p)
+        else:
+            buf += ',' + p
+            if p.endswith('"'):
+                out.append(buf[1:-1])
+                buf = None
+    if buf is not None:
+        out.append(buf.strip('"'))
+    return out
+
+
+def hx(s):
+    try:
+        return int(s, 16)
+    except ValueError:
+        return 0
+
+
+def clock(sec):
+    sec = max(0, int(sec))
+    return '%d:%02d' % (sec // 60, sec % 60)
+
+
+def short(n):
+    if n >= 1e6:
+        return '%.2fM' % (n / 1e6)
+    if n >= 1e3:
+        return '%.0fK' % (n / 1e3)
+    return '%d' % n
+
+
+def mobs_word(n):
+    if n % 10 == 1 and n % 100 != 11:
+        return 'моб'
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return 'моба'
+    return 'мобов'
+
+
+# ---------- локализация ----------
+LANGS = ('uk', 'en', 'de', 'it', 'fr', 'zh', 'ru')
+LANG_NAMES = ('Українська', 'English', 'Deutsch', 'Italiano', 'Français', '简体中文', 'Русский')
+LANG = 'en'
+
+
+def _plural_slavic(n, one, few, many):
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return few
+    return many
+
+
+TRASH = {
+    'uk': lambda n, top: '%d %s · %s' % (n, _plural_slavic(n, 'моб', 'моби', 'мобів'), top),
+    'ru': lambda n, top: '%d %s · %s' % (n, _plural_slavic(n, 'моб', 'моба', 'мобов'), top),
+    'en': lambda n, top: '%d %s · %s' % (n, 'mob' if n == 1 else 'mobs', top),
+    'de': lambda n, top: '%d Gegner · %s' % (n, top),
+    'it': lambda n, top: '%d %s · %s' % (n, 'nemico' if n == 1 else 'nemici', top),
+    'fr': lambda n, top: '%d %s · %s' % (n, 'ennemi' if n == 1 else 'ennemis', top),
+    'zh': lambda n, top: '%d 个敌人 · %s' % (n, top),
+}
+# Строки в порядке LANGS: украинский, английский, немецкий, итальянский, французский, китайский, русский.
+STR = {
+    'kick': ('Переривання: %d (%s)', 'Interrupts: %d (%s)', 'Unterbrechungen: %d (%s)', 'Interruzioni: %d (%s)', 'Interruptions : %d (%s)', '打断：%d（%s）', 'Прерывания: %d (%s)'),
+    'missed': ('Пройшло кастів при готовому перериванні: %d (%s)', 'Casts that went through with your interrupt ready: %d (%s)', 'Durchgekommene Zauber bei bereiter Unterbrechung: %d (%s)', 'Lanci andati a segno con interruzione pronta: %d (%s)', 'Sorts passés avec interruption disponible : %d (%s)', '打断就绪时漏断的施法：%d（%s）', 'Прошло кастов при готовом прерывании: %d (%s)'),
+    'death_def': ('Смерть на %s при готовому захисті: %s', 'Died at %s with a defensive ready: %s', 'Tod bei %s trotz bereiter Defensivfähigkeit: %s', 'Morte a %s con difensivo pronto: %s', 'Mort à %s avec un défensif disponible : %s', '%s 死亡，减伤技能未使用：%s', 'Смерть на %s при готовой защите: %s'),
+    'death': ('Смерть на %s', 'Died at %s', 'Tod bei %s', 'Morte a %s', 'Mort à %s', '%s 死亡', 'Смерть на %s'),
+    'cds': ('Готові кулдауни не натиснуті за пул: %s', 'Ready cooldowns not used this pull: %s', 'Bereite Cooldowns in diesem Pull nicht genutzt: %s', 'Cooldown pronti non usati in questo pull: %s', 'Temps de recharge disponibles non utilisés sur ce pull : %s', '本波可用的爆发技能未使用：%s', 'Готовые кулдауны не нажаты за пулл: %s'),
+    'mit': ('Активний захист %d%% часу, без нього %d с', 'Active mitigation up %d%% of the time, down for %d s', 'Aktive Schadensminderung %d%% der Zeit aktiv, %d s ohne', 'Mitigazione attiva per il %d%% del tempo, assente per %d s', 'Mitigation active %d%% du temps, absente pendant %d s', '主动减伤覆盖 %d%%，空窗 %d 秒', 'Активная защита %d%% времени, без неё %d с'),
+    'aggro': ('Моби вдарили не танка %d разів', 'Mobs hit non-tank players %d times', 'Gegner haben %d-mal Nicht-Tanks getroffen', 'I nemici hanno colpito non-tank %d volte', 'Les ennemis ont frappé des non-tanks %d fois', '小怪攻击非坦克 %d 次', 'Мобы ударили не танка %d раз'),
+    'active': ('Без простоїв', 'No downtime', 'Keine Leerlaufzeit', 'Nessun tempo morto', 'Aucun temps mort', '没有空转', 'Без простоев'),
+    'idle': ('Простій без натискань %d с (%d%% бою)', 'Idle for %d s (%d%% of the fight)', '%d s Leerlauf (%d%% des Kampfes)', 'Inattività per %d s (%d%% del combattimento)', 'Inactivité de %d s (%d%% du combat)', '空转 %d 秒（占战斗 %d%%）', 'Простой без нажатий %d с (%d%% боя)'),
+    'dispel': ('Розсіювання: %d', 'Dispels: %d', 'Bannungen: %d', 'Dissoluzioni: %d', 'Dissipations : %d', '驱散：%d', 'Рассеивания: %d'),
+    'overcap': ('Перелив ресурсу %d разів', 'Resource overcapped %d times', 'Ressource %d-mal übergelaufen', 'Risorsa sprecata %d volte', 'Ressource gaspillée %d fois', '资源溢出 %d 次', 'Перелив ресурса %d раз'),
+    'racial': ('%s (расова)', '%s (racial)', '%s (Volksfähigkeit)', '%s (razziale)', '%s (racial)', '%s（种族技能）', '%s (расовая)'),
+    'q_mit': ('захист', 'mitigation', 'Minderung', 'mitigazione', 'mitigation', '减伤', 'защита'),
+    'q_hps': ('лікування/с', 'healing/s', 'Heilung/s', 'cure/s', 'soins/s', '治疗/秒', 'лечение/с'),
+    'q_dps': ('шкода/с', 'damage/s', 'Schaden/s', 'danni/s', 'dégâts/s', '伤害/秒', 'урон/с'),
+    'q_kicks': ('переривання', 'interrupts', 'Unterbrech.', 'interruzioni', 'interruptions', '打断', 'прерывания'),
+    'q_hp': ('мін. HP', 'min HP', 'min. LP', 'PV min', 'PV min', '最低生命', 'мин. HP'),
+    'x_of_y': ('%d з %d', '%d of %d', '%d von %d', '%d su %d', '%d sur %d', '%d/%d', '%d из %d'),
+    'tip_missed': ('Тримай фокус на кастерах: переривання було готове, коли каст пройшов.', 'Keep an eye on casters: your interrupt was ready when the cast went through.', 'Behalte die Zauberwirker im Blick: Deine Unterbrechung war bereit, als der Zauber durchkam.', "Tieni d'occhio gli incantatori: l'interruzione era pronta quando il lancio è passato.", 'Surveille les lanceurs de sorts : ton interruption était disponible quand le sort est passé.', '盯住施法怪：技能读完时你的打断是就绪的。', 'Держи фокус на кастерах: прерывание было готово, когда каст прошёл.'),
+    'tip_death_def': ('Перед небезпечним моментом натискай захисну здібність, вона була готова.', 'Press a defensive before the dangerous moment, it was ready.', 'Nutze vor dem gefährlichen Moment eine Defensivfähigkeit, sie war bereit.', 'Usa un difensivo prima del momento pericoloso, era pronto.', 'Utilise un défensif avant le moment dangereux, il était disponible.', '危险时刻前先开减伤，当时技能是就绪的。', 'Перед опасным моментом нажимай защитную способность, она была готова.'),
+    'tip_death': ('Подивись у стрічці, що було перед смертю, і тримай під цей момент захист.', 'Check the feed for what happened before the death and save a defensive for that moment.', 'Sieh im Verlauf nach, was vor dem Tod passiert ist, und halte dafür eine Defensivfähigkeit bereit.', 'Guarda nel registro cosa è successo prima della morte e tieni un difensivo per quel momento.', 'Regarde dans le journal ce qui a précédé la mort et garde un défensif pour ce moment.', '查看记录里死亡前发生了什么，并为那个时刻留好减伤。', 'Посмотри в ленте, что было перед смертью, и держи под этот момент защиту.'),
+    'tip_cds': ('На великих пулах і босах натискай кулдауни на початку бою.', 'On big pulls and bosses, use your cooldowns at the start of the fight.', 'Nutze bei großen Pulls und Bossen deine Cooldowns zu Kampfbeginn.', 'Nei pull grandi e sui boss usa i cooldown a inizio combattimento.', 'Sur les gros pulls et les boss, utilise tes temps de recharge en début de combat.', '大波小怪和首领战，开场就交爆发技能。', 'На больших пуллах и боссах нажимай кулдауны в начале боя.'),
+    'tip_mit': ('На великих пулах оновлюй активний захист до того, як він спаде.', 'On big pulls, refresh active mitigation before it drops.', 'Erneuere bei großen Pulls die aktive Schadensminderung, bevor sie ausläuft.', 'Nei pull grandi rinnova la mitigazione attiva prima che scada.', "Sur les gros pulls, renouvelle ta mitigation active avant qu'elle ne tombe.", '大波小怪时，在主动减伤消失前续上。', 'На больших пуллах обновляй активную защиту до того, как она спадёт.'),
+    'tip_aggro': ('Збирай мобів до початку шкоди групи і повертай тих, хто пішов на союзників.', 'Gather the mobs before the group starts damage and pick up the ones that run to allies.', 'Sammle die Gegner, bevor die Gruppe Schaden macht, und hol dir die zurück, die auf Verbündete gehen.', 'Raduna i nemici prima che il gruppo inizi a fare danno e riprendi quelli che vanno sugli alleati.', 'Rassemble les ennemis avant que le groupe ne commence à frapper et récupère ceux qui partent sur tes alliés.', '在队友输出前聚好怪，并把跑向队友的怪拉回来。', 'Собирай мобов до начала урона группы и возвращай тех, кто ушёл на союзников.'),
+    'tip_idle': ('Заповнюй паузи між натисканнями, особливо при переходах між цілями.', 'Fill the gaps between casts, especially when switching targets.', 'Fülle die Lücken zwischen deinen Zaubern, besonders beim Zielwechsel.', "Riempi le pause tra un lancio e l'altro, soprattutto quando cambi bersaglio.", 'Comble les pauses entre tes sorts, surtout lors des changements de cible.', '填满技能之间的空档，尤其是转火的时候。', 'Заполняй паузы между нажатиями, особенно при переходах между целями.'),
+    'tip_overcap': ('Витрачай ресурс до того, як він упреться в максимум.', 'Spend your resource before it caps.', 'Gib deine Ressource aus, bevor sie voll ist.', 'Spendi la risorsa prima che raggiunga il massimo.', "Dépense ta ressource avant qu'elle n'atteigne le maximum.", '在资源满之前把它用掉。', 'Трать ресурс до того, как он упрётся в максимум.'),
+    'tip_ok': ('Зауважень немає, тримай той самий темп.', 'Nothing to fix, keep the same pace.', 'Nichts zu verbessern, halte das Tempo.', 'Niente da correggere, mantieni questo ritmo.', 'Rien à corriger, garde ce rythme.', '没有问题，保持这个节奏。', 'Замечаний нет, держи тот же темп.'),
+    'f_missed': ('Пройшов каст «%s» при готовому перериванні', '“%s” went through with your interrupt ready', '„%s“ kam durch, Unterbrechung war bereit', '«%s» è passato con interruzione pronta', '« %s » est passé avec interruption disponible', '漏断「%s」，打断已就绪', 'Прошёл каст «%s» при готовом прерывании'),
+    'f_cast': ('Натиснуто: %s', 'Used: %s', 'Genutzt: %s', 'Usato: %s', 'Utilisé : %s', '使用：%s', 'Нажато: %s'),
+    'f_kick': ('Перервано каст «%s»', 'Interrupted “%s”', '„%s“ unterbrochen', 'Interrotto «%s»', '« %s » interrompu', '打断「%s」', 'Прерван каст «%s»'),
+    'f_dispel': ('Розсіювання «%s»', 'Dispelled “%s”', '„%s“ gebannt', 'Dissolto «%s»', '« %s » dissipé', '驱散「%s」', 'Рассеивание «%s»'),
+    'f_death': ('Смерть', 'Death', 'Tod', 'Morte', 'Mort', '死亡', 'Смерть'),
+    'no_log': ('Лог не знайдено: меню ⋯ → «Папка логів», потім /combatlog у грі', 'Log not found: menu ⋯ → “Logs folder”, then /combatlog in game', 'Log nicht gefunden: Menü ⋯ → „Log-Ordner“, dann /combatlog im Spiel', 'Log non trovato: menu ⋯ → «Cartella dei log», poi /combatlog in gioco', 'Journal introuvable : menu ⋯ → « Dossier des journaux », puis /combatlog en jeu', '未找到日志：菜单 ⋯ →「日志文件夹」，然后在游戏中输入 /combatlog', 'Лог не найден: меню ⋯ → «Папка логов», затем /combatlog в игре'),
+    'done': ('завершено', 'finished', 'beendet', 'terminata', 'terminée', '已结束', 'завершён'),
+    'parsing': ('розбір %d%%', 'parsing %d%%', 'Analyse %d%%', 'analisi %d%%', 'analyse %d%%', '解析 %d%%', 'разбор %d%%'),
+    'fighting': ('у бою · пул %d · %s', 'in combat · pull %d · %s', 'im Kampf · Pull %d · %s', 'in combattimento · pull %d · %s', 'en combat · pull %d · %s', '战斗中 · 第 %d 波 · %s', 'в бою · пулл %d · %s'),
+    'waiting': ('чекаю перший бій', 'waiting for the first fight', 'warte auf den ersten Kampf', 'in attesa del primo combattimento', 'en attente du premier combat', '等待第一场战斗', 'жду первый бой'),
+    'first': ('Розбір з’явиться після першого пулу.', 'The breakdown appears after the first pull.', 'Die Auswertung erscheint nach dem ersten Pull.', "L'analisi appare dopo il primo pull.", "L'analyse apparaît après le premier pull.", '第一波结束后显示分析。', 'Разбор появится после первого пулла.'),
+    'header': ('%s · пул %d з %d · %s', '%s · pull %d of %d · %s', '%s · Pull %d von %d · %s', '%s · pull %d di %d · %s', '%s · pull %d sur %d · %s', '%s · 第 %d/%d 波 · %s', '%s · пулл %d из %d · %s'),
+    'feed_title': ('Стрічка пулу', 'Pull feed', 'Pull-Verlauf', 'Registro del pull', 'Journal du pull', '本波记录', 'Лента пулла'),
+    'feed_empty': ('Подій з балами в цьому пулі немає.', 'No scored events in this pull.', 'Keine gewerteten Ereignisse in diesem Pull.', 'Nessun evento con punti in questo pull.', 'Aucun événement noté sur ce pull.', '本波没有计分事件。', 'Событий с баллами в этом пулле нет.'),
+    'lost': ('Втрачено балів: %d', 'Points lost: %d', 'Punkte verloren: %d', 'Punti persi: %d', 'Points perdus : %d', '失分：%d', 'Потеряно баллов: %d'),
+    'earned': ('Зароблено балів: %d', 'Points earned: %d', 'Punkte verdient: %d', 'Punti guadagnati: %d', 'Points gagnés : %d', '得分：%d', 'Заработано баллов: %d'),
+    'tip_title': ('Порада на наступний пул', 'Tip for the next pull', 'Tipp für den nächsten Pull', 'Consiglio per il prossimo pull', 'Conseil pour le prochain pull', '下一波建议', 'Совет на следующий пулл'),
+    'key_score': ('Живий лог ключа', 'Live key parse', 'Live-Parse des Schlüssels', 'Parse live della chiave', 'Parse en direct de la clé', '钥石实时评分', 'Живой лог ключа'),
+    'combat_title': ('Іде бій', 'In combat', 'Im Kampf', 'In combattimento', 'En combat', '战斗中', 'Идёт бой'),
+    'combat_note': ('Розбір і живий лог оновляться після пулу.', 'The breakdown and live parse update after the pull.', 'Auswertung und Live-Parse werden nach dem Pull aktualisiert.', "L'analisi e il parse live si aggiornano dopo il pull.", "L'analyse et le parse en direct se mettent à jour après le pull.", '本波结束后更新分析和实时评分。', 'Разбор и живой лог обновятся после пулла.'),
+    'live_delta': ('лог за пул %+d', 'parse this pull %+d', 'Parse in diesem Pull %+d', 'parse in questo pull %+d', 'parse sur ce pull %+d', '本波评分 %+d', 'лог за пулл %+d'),
+    'of100': ('%d зі 100', '%d of 100', '%d von 100', '%d su 100', '%d sur 100', '%d/100', '%d из 100'),
+    'btn_feed': ('Детальна стрічка пулу', 'Detailed pull feed', 'Detaillierter Pull-Verlauf', 'Registro dettagliato del pull', 'Journal détaillé du pull', '查看本波详细记录', 'Подробная лента пулла'),
+    'btn_back': ('До підсумків пулу', 'Back to pull summary', 'Zur Pull-Übersicht', 'Torna al riepilogo del pull', 'Retour au résumé du pull', '返回本波总结', 'К итогам пулла'),
+    'm_dir': ('Папка логів…', 'Logs folder…', 'Log-Ordner…', 'Cartella dei log…', 'Dossier des journaux…', '日志文件夹…', 'Папка логов…'),
+    'm_file': ('Розібрати файл повністю…', 'Analyse a whole file…', 'Ganze Datei auswerten…', 'Analizza un file intero…', 'Analyser un fichier entier…', '解析整个文件…', 'Разобрать файл целиком…'),
+    'm_lang': ('Мова', 'Language', 'Sprache', 'Lingua', 'Langue', '语言', 'Язык'),
+    'm_close': ('Закрити', 'Close', 'Schließen', 'Chiudi', 'Fermer', '关闭', 'Закрыть'),
+    'dlg_dir': ('Папка World of Warcraft/_retail_/Logs', 'World of Warcraft/_retail_/Logs folder', 'Ordner World of Warcraft/_retail_/Logs', 'Cartella World of Warcraft/_retail_/Logs', 'Dossier World of Warcraft/_retail_/Logs', 'World of Warcraft/_retail_/Logs 文件夹', 'Папка World of Warcraft/_retail_/Logs'),
+    'dlg_file': ('Файл WoWCombatLog', 'WoWCombatLog file', 'WoWCombatLog-Datei', 'File WoWCombatLog', 'Fichier WoWCombatLog', 'WoWCombatLog 文件', 'Файл WoWCombatLog'),
+    'gear': ('Екіпірування', 'Gear', 'Ausrüstung', 'Equipaggiamento', 'Équipement', '装备', 'Экипировка'),
+    'gear_ilvl': ('рівень предметів %d', 'item level %d', 'Gegenstandsstufe %d', 'livello oggetti %d', "niveau d'objet %d", '装等 %d', 'уровень предметов %d'),
+    'gear_ench': ('Немає зачарування: %s', 'Missing enchant: %s', 'Verzauberung fehlt: %s', 'Incantamento mancante: %s', 'Enchantement manquant : %s', '缺少附魔：%s', 'Нет зачарования: %s'),
+    'gear_gem': ('Порожні гнізда: %s', 'Empty sockets: %s', 'Leere Sockel: %s', 'Incavi vuoti: %s', 'Châsses vides : %s', '空插槽：%s', 'Пустые гнёзда: %s'),
+    'gear_ok': ('Зачарування і камені на місці.', 'Enchants and gems are in place.', 'Verzauberungen und Edelsteine sind vollständig.', 'Incantamenti e gemme sono a posto.', 'Enchantements et gemmes sont en place.', '附魔和宝石齐全。', 'Зачарования и камни на месте.'),
+    'gear_trinkets': ('Аксесуари: %s', 'Trinkets: %s', 'Schmuckstücke: %s', 'Monili: %s', 'Bijoux : %s', '饰品：%s', 'Аксессуары: %s'),
+    'gear_none': ('Дані про екіпірування з’являться на початку ключа або бою з босом.', 'Gear data appears at the start of a key or a boss fight.', 'Ausrüstungsdaten erscheinen zu Beginn eines Schlüssels oder Bosskampfs.', "I dati sull'equipaggiamento appaiono all'inizio di una chiave o di un boss.", "Les données d'équipement apparaissent au début d'une clé ou d'un boss.", '装备数据会在钥石或首领战开始时出现。', 'Данные об экипировке появятся в начале ключа или боя с боссом.'),
+    'slot_4': ('груди', 'chest', 'Brust', 'torso', 'torse', '胸甲', 'грудь'),
+    'slot_6': ('ноги', 'legs', 'Beine', 'gambe', 'jambes', '腿部', 'ноги'),
+    'slot_7': ('ступні', 'boots', 'Stiefel', 'stivali', 'bottes', '靴子', 'обувь'),
+    'slot_10': ('кільце 1', 'ring 1', 'Ring 1', 'anello 1', 'anneau 1', '戒指 1', 'кольцо 1'),
+    'slot_11': ('кільце 2', 'ring 2', 'Ring 2', 'anello 2', 'anneau 2', '戒指 2', 'кольцо 2'),
+    'slot_15': ('зброя', 'weapon', 'Waffe', 'arma', 'arme', '武器', 'оружие'),
+    'slot_1': ('шия', 'neck', 'Hals', 'collo', 'cou', '项链', 'шея'),
+    'bag_trinkets': ('Аксесуари в сумках: %s', 'Trinkets in bags: %s', 'Schmuckstücke in den Taschen: %s', 'Monili nelle borse: %s', 'Bijoux dans les sacs : %s', '背包中的饰品：%s', 'Аксессуары в сумках: %s'),
+    'bag_better': ('У сумках є аксесуар вищого рівня: %s', 'A higher item level trinket is in your bags: %s', 'In den Taschen liegt ein Schmuckstück mit höherer Stufe: %s', 'Nelle borse c’è un monile di livello più alto: %s', 'Un bijou de niveau supérieur est dans tes sacs : %s', '背包里有更高装等的饰品：%s', 'В сумках есть аксессуар выше уровнем: %s'),
+    'bag_none': ('Вміст сумок з’явиться після /reload у грі з увімкненим аддоном M+ Coach.', 'Bag contents appear after /reload in game with the M+ Coach addon enabled.', 'Der Tascheninhalt erscheint nach /reload im Spiel mit aktiviertem M+ Coach-Addon.', 'Il contenuto delle borse appare dopo /reload in gioco con l’addon M+ Coach attivo.', 'Le contenu des sacs apparaît après /reload en jeu avec l’addon M+ Coach activé.', '启用 M+ Coach 插件并在游戏中 /reload 后显示背包内容。', 'Содержимое сумок появится после /reload в игре с включённым аддоном M+ Coach.'),
+    'th_bg': ('Колір фону', 'Background colour', 'Hintergrundfarbe', 'Colore dello sfondo', 'Couleur du fond', '背景颜色', 'Цвет фона'),
+    'th_btn': ('Колір кнопок', 'Button colour', 'Farbe der Schaltflächen', 'Colore dei pulsanti', 'Couleur des boutons', '按钮颜色', 'Цвет кнопок'),
+    'th_font': ('Шрифт', 'Font', 'Schriftart', 'Carattere', 'Police', '字体', 'Шрифт'),
+    'th_reset': ('Скинути оформлення', 'Reset appearance', 'Darstellung zurücksetzen', 'Ripristina aspetto', 'Réinitialiser l’apparence', '恢复默认外观', 'Сбросить оформление'),
+    'deaths': ('Смерті та вайпи', 'Deaths and wipes', 'Tode und Wipes', 'Morti e wipe', 'Morts et wipes', '死亡与团灭', 'Смерти и вайпы'),
+    'wipe': ('Вайп: усе почалося зі смерті %s на %s', 'Wipe: it started with %s dying at %s', 'Wipe: Er begann mit dem Tod von %s bei %s', 'Wipe: è iniziato con la morte di %s a %s', 'Wipe : tout a commencé par la mort de %s à %s', '团灭：始于 %s 在 %s 的死亡', 'Вайп: всё началось со смерти %s на %s'),
+    'd_cause': ('Імовірна причина: %s', 'Likely cause: %s', 'Wahrscheinliche Ursache: %s', 'Causa probabile: %s', 'Cause probable : %s', '可能原因：%s', 'Вероятная причина: %s'),
+    'd_resp': ('Зона відповідальності: %s', 'Who should look at it: %s', 'Zuständig: %s', 'Chi deve guardarci: %s', 'À regarder par : %s', '相关责任：%s', 'Зона ответственности: %s'),
+    'd_hits': ('Останні удари', 'Last hits taken', 'Letzte Treffer', 'Ultimi colpi subiti', 'Derniers coups reçus', '最后承受的伤害', 'Последние удары'),
+    'd_nohits': ('У лозі немає шкоди за останні секунди перед смертю.', 'The log has no damage in the seconds before the death.', 'Im Log steht kein Schaden in den Sekunden vor dem Tod.', 'Nel log non ci sono danni nei secondi prima della morte.', "Le journal ne contient aucun dégât dans les secondes précédant la mort.", '日志中死亡前几秒没有伤害记录。', 'В логе нет урона за последние секунды перед смертью.'),
+    'd_group': ('Що натискала група за 15 с до смерті', 'What the group pressed in the 15 s before the death', 'Was die Gruppe in den 15 s vor dem Tod gedrückt hat', 'Cosa ha premuto il gruppo nei 15 s prima della morte', 'Ce que le groupe a utilisé dans les 15 s avant la mort', '死亡前 15 秒队伍使用的技能', 'Что нажимала группа за 15 с до смерти'),
+    'd_nothing': ('нічого із захисту, контролю та переривань', 'nothing defensive, no crowd control or interrupts', 'keine Defensive, keine Kontrolle, keine Unterbrechung', 'nessun difensivo, controllo o interruzione', 'aucun défensif, contrôle ni interruption', '没有使用减伤、控制或打断', 'ничего из защиты, контроля и прерываний'),
+    'avoid': ('Влучання в те, від чого ухиляються: %d (%s)', 'Hit by avoidable abilities: %d (%s)', 'Von vermeidbaren Fähigkeiten getroffen: %d (%s)', 'Colpito da abilità evitabili: %d (%s)', 'Touché par des capacités évitables : %d (%s)', '被可躲避技能命中：%d（%s）', 'Попадания в то, от чего уклоняются: %d (%s)'),
+    'tip_avoid': ('Стеж за землею і фронталями: ці удари можна уникнути.', 'Watch the ground and frontals: these hits can be avoided.', 'Achte auf den Boden und Frontalangriffe: Diese Treffer sind vermeidbar.', 'Guarda il terreno e gli attacchi frontali: questi colpi si possono evitare.', 'Surveille le sol et les frontaux : ces coups sont évitables.', '注意地面和正面技能：这些伤害可以躲开。', 'Следи за землёй и фронталами: эти удары можно избежать.'),
+    'f_avoid': ('Влучання в «%s»: від цього ухиляються', 'Hit by “%s”: this can be avoided', 'Von „%s“ getroffen: vermeidbar', 'Colpito da «%s»: si può evitare', 'Touché par « %s » : évitable', '被「%s」命中：可以躲开', 'Попадание в «%s»: от этого уклоняются'),
+    'f_cc': ('Пройшов «%s»: його зупиняють контролем', '“%s” went through: stop it with crowd control', '„%s“ kam durch: mit Kontrolle stoppen', '«%s» è passato: va fermato con il controllo', '« %s » est passé : à arrêter avec un contrôle', '「%s」读条完成：应该用控制打断', 'Прошёл «%s»: его останавливают контролем'),
+    'c_dispel': ('висіло «%s», його треба зняти; могли: %s', '“%s” was on the player and should be dispelled; could: %s', '„%s“ lag auf dem Spieler und muss gebannt werden; konnten: %s', '«%s» era sul giocatore e va dissolto; potevano: %s', '« %s » était sur le joueur et doit être dissipé ; pouvaient : %s', '身上有「%s」，应驱散；可驱散者：%s', 'висело «%s», его нужно снимать; могли: %s'),
+    'nobody': ('ніхто з цілителів', 'no healer', 'kein Heiler', 'nessun guaritore', 'aucun soigneur', '没有治疗', 'никто из лекарей'),
+    'melee': ('удар у ближньому бою', 'melee hit', 'Nahkampftreffer', 'colpo in mischia', 'coup en mêlée', '近战攻击', 'удар в ближнем бою'),
+    'c_kick': ('каст «%s» не збили, переривання було готове у: %s', '“%s” was not interrupted, interrupt was ready for: %s', '„%s“ wurde nicht unterbrochen, Unterbrechung bereit bei: %s', '«%s» non è stato interrotto, interruzione pronta per: %s', '« %s » n’a pas été interrompu, interruption disponible pour : %s', '「%s」未被打断，打断就绪的玩家：%s', 'каст «%s» не сбили, прерывание было готово у: %s'),
+    'c_kick0': ('каст «%s» пройшов, готових переривань не було', '“%s” went through and no interrupt was ready', '„%s“ kam durch, keine Unterbrechung war bereit', '«%s» è passato e nessuna interruzione era pronta', '« %s » est passé et aucune interruption n’était disponible', '「%s」读条完成，当时没有可用的打断', 'каст «%s» прошёл, готовых прерываний не было'),
+    'c_aggro': ('моби били не танка: %d ударів за останні секунди', 'mobs were hitting a non-tank: %d melee hits in the last seconds', 'Gegner schlugen auf einen Nicht-Tank: %d Nahkampftreffer in den letzten Sekunden', 'i nemici colpivano un non-tank: %d colpi in mischia negli ultimi secondi', 'les ennemis frappaient un non-tank : %d coups en mêlée dans les dernières secondes', '小怪在打非坦克：最后几秒 %d 次近战', 'мобы били не танка: %d ударов за последние секунды'),
+    'c_def': ('не натиснуто готовий захист: %s', 'a ready defensive was not used: %s', 'bereite Defensivfähigkeit nicht genutzt: %s', 'difensivo pronto non usato: %s', 'défensif disponible non utilisé : %s', '就绪的减伤未使用：%s', 'не нажата готовая защита: %s'),
+    'c_mit': ('активний захист танка не був активний', 'the tank’s active mitigation was down', 'die aktive Schadensminderung des Tanks war nicht aktiv', 'la mitigazione attiva del tank non era attiva', 'la mitigation active du tank n’était pas active', '坦克的主动减伤不在身上', 'активная защита танка не была активна'),
+    'c_heal': ('не було лікування %d с', 'no healing received for %d s', '%d s lang keine Heilung erhalten', 'nessuna cura ricevuta per %d s', 'aucun soin reçu pendant %d s', '%d 秒没有受到治疗', 'не было лечения %d с'),
+    'c_burst': ('велика шкода за короткий час: %s за %d с', 'heavy damage in a short time: %s in %d s', 'hoher Schaden in kurzer Zeit: %s in %d s', 'danno elevato in poco tempo: %s in %d s', 'gros dégâts en peu de temps : %s en %d s', '短时间内承受大量伤害：%s（%d 秒内）', 'большой урон за короткое время: %s за %d с'),
+    'read_err': ('Помилка читання: %s', 'Read error: %s', 'Lesefehler: %s', 'Errore di lettura: %s', 'Erreur de lecture : %s', '读取错误：%s', 'Ошибка чтения: %s'),
+}
+# Названия классов и спеков. Для английского, немецкого, итальянского, французского и китайского взяты по памяти
+# из клиента игры, для украинского это собственный перевод. Спек «Пожиратель» новый, его переводы стоит сверить.
+CLS_ORDER = ('dk', 'dh', 'dru', 'evo', 'hun', 'mag', 'mnk', 'pal', 'pri', 'rog', 'sha', 'wlk', 'war')
+_LATIN = ('DK', 'DH', 'DR', 'EV', 'HU', 'MA', 'MO', 'PA', 'PR', 'RO', 'SH', 'WL', 'WR')
+CLS_ABBR = {'uk': ('ЛС', 'МД', 'ДР', 'ПР', 'МС', 'МГ', 'МН', 'ПЛ', 'ЖР', 'РЗ', 'ШМ', 'ЧК', 'ВН'),
+            'ru': ('РС', 'ОД', 'ДР', 'ПР', 'ОХ', 'МГ', 'МН', 'ПЛ', 'ЖР', 'РЗ', 'ШМ', 'ЧК', 'ВН'),
+            'en': _LATIN, 'de': _LATIN, 'it': _LATIN, 'fr': _LATIN, 'zh': _LATIN}
+CLS_NAMES = {
+    'uk': ('Лицар смерті', 'Мисливець на демонів', 'Друїд', 'Пробуджувач', 'Мисливець', 'Маг', 'Монах', 'Паладин', 'Жрець', 'Розбійник', 'Шаман', 'Чорнокнижник', 'Воїн'),
+    'en': ('Death Knight', 'Demon Hunter', 'Druid', 'Evoker', 'Hunter', 'Mage', 'Monk', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'),
+    'de': ('Todesritter', 'Dämonenjäger', 'Druide', 'Rufer', 'Jäger', 'Magier', 'Mönch', 'Paladin', 'Priester', 'Schurke', 'Schamane', 'Hexenmeister', 'Krieger'),
+    'it': ('Cavaliere della Morte', 'Cacciatore di Demoni', 'Druido', 'Evocatore', 'Cacciatore', 'Mago', 'Monaco', 'Paladino', 'Sacerdote', 'Ladro', 'Sciamano', 'Stregone', 'Guerriero'),
+    'fr': ('Chevalier de la mort', 'Chasseur de démons', 'Druide', 'Évocateur', 'Chasseur', 'Mage', 'Moine', 'Paladin', 'Prêtre', 'Voleur', 'Chaman', 'Démoniste', 'Guerrier'),
+    'zh': ('死亡骑士', '恶魔猎手', '德鲁伊', '唤魔师', '猎人', '法师', '武僧', '圣骑士', '牧师', '潜行者', '萨满祭司', '术士', '战士'),
+    'ru': ('Рыцарь смерти', 'Охотник на демонов', 'Друид', 'Пробудитель', 'Охотник', 'Маг', 'Монах', 'Паладин', 'Жрец', 'Разбойник', 'Шаман', 'Чернокнижник', 'Воин'),
+}
+SPEC_ORDER = (250, 251, 252, 577, 581, 1480, 102, 103, 104, 105, 1467, 1468, 1473, 253, 254, 255, 62, 63, 64, 268, 269, 270,
+              65, 66, 70, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 71, 72, 73)
+SPEC_NAMES = {
+    'uk': ('Кров', 'Лід', 'Нечестивість', 'Винищення', 'Помста', 'Пожирач', 'Баланс', 'Сила звіра', 'Страж', 'Зцілення', 'Спустошувач', 'Хранитель', 'Посилювач', 'Повелитель звірів', 'Стрільба', 'Виживання', 'Таємна магія', 'Вогонь', 'Лід', 'Хмелевар', 'Танцюючий з вітром', 'Ткач туманів', 'Світло', 'Захист', 'Відплата', 'Послух', 'Світло', 'Темрява', 'Ліквідація', 'Головоріз', 'Скритність', 'Стихії', 'Вдосконалення', 'Зцілення', 'Чаклунство', 'Демонологія', 'Руйнування', 'Зброя', 'Шаленство', 'Захист'),
+    'en': ('Blood', 'Frost', 'Unholy', 'Havoc', 'Vengeance', 'Devourer', 'Balance', 'Feral', 'Guardian', 'Restoration', 'Devastation', 'Preservation', 'Augmentation', 'Beast Mastery', 'Marksmanship', 'Survival', 'Arcane', 'Fire', 'Frost', 'Brewmaster', 'Windwalker', 'Mistweaver', 'Holy', 'Protection', 'Retribution', 'Discipline', 'Holy', 'Shadow', 'Assassination', 'Outlaw', 'Subtlety', 'Elemental', 'Enhancement', 'Restoration', 'Affliction', 'Demonology', 'Destruction', 'Arms', 'Fury', 'Protection'),
+    'de': ('Blut', 'Frost', 'Unheilig', 'Verwüstung', 'Rachsucht', 'Verschlinger', 'Gleichgewicht', 'Wildheit', 'Wächter', 'Wiederherstellung', 'Verheerung', 'Bewahrung', 'Verstärkung', 'Tierherrschaft', 'Treffsicherheit', 'Überleben', 'Arkan', 'Feuer', 'Frost', 'Braumeister', 'Windläufer', 'Nebelwirker', 'Heilig', 'Schutz', 'Vergeltung', 'Disziplin', 'Heilig', 'Schatten', 'Meucheln', 'Gesetzlosigkeit', 'Täuschung', 'Elementar', 'Verstärkung', 'Wiederherstellung', 'Gebrechen', 'Dämonologie', 'Zerstörung', 'Waffen', 'Furor', 'Schutz'),
+    'it': ('Sangue', 'Gelo', 'Empietà', 'Rovina', 'Vendetta', 'Divoratore', 'Equilibrio', 'Aggressore Ferino', 'Guardiano Ferino', 'Rigenerazione', 'Devastazione', 'Conservazione', 'Aumento', 'Affinità Animale', 'Precisione di Tiro', 'Sopravvivenza', 'Arcano', 'Fuoco', 'Gelo', 'Mastro Birraio', 'Impeto', 'Misticismo', 'Sacro', 'Protezione', 'Castigo', 'Disciplina', 'Sacro', 'Ombra', 'Assassinio', 'Fuorilegge', 'Scaltrezza', 'Elementale', 'Potenziamento', 'Rigenerazione', 'Afflizione', 'Demonologia', 'Distruzione', 'Armi', 'Furia', 'Protezione'),
+    'fr': ('Sang', 'Givre', 'Impie', 'Dévastation', 'Vengeance', 'Dévoreur', 'Équilibre', 'Farouche', 'Gardien', 'Restauration', 'Dévastation', 'Préservation', 'Augmentation', 'Maîtrise des bêtes', 'Précision', 'Survie', 'Arcanes', 'Feu', 'Givre', 'Maître brasseur', 'Marche-vent', 'Tisse-brume', 'Sacré', 'Protection', 'Vindicte', 'Discipline', 'Sacré', 'Ombre', 'Assassinat', 'Hors-la-loi', 'Finesse', 'Élémentaire', 'Amélioration', 'Restauration', 'Affliction', 'Démonologie', 'Destruction', 'Armes', 'Fureur', 'Protection'),
+    'zh': ('鲜血', '冰霜', '邪恶', '浩劫', '复仇', '噬灭', '平衡', '野性', '守护', '恢复', '湮灭', '恩护', '增辉', '野兽控制', '射击', '生存', '奥术', '火焰', '冰霜', '酒仙', '踏风', '织雾', '神圣', '防护', '惩戒', '戒律', '神圣', '暗影', '奇袭', '狂徒', '敏锐', '元素', '增强', '恢复', '痛苦', '恶魔学识', '毁灭', '武器', '狂怒', '防护'),
+}
+
+
+class L:
+    """Строка, которая переводится в момент показа: язык можно сменить, и старые пуллы перерисуются."""
+    __slots__ = ('key', 'args')
+
+    def __init__(self, key, *args):
+        self.key, self.args = key, args
+
+    def __str__(self):
+        if self.key == 'trash':
+            return TRASH[LANG](*self.args)
+        args = tuple(', '.join(str(x) for x in a) if isinstance(a, (list, tuple)) else (str(a) if isinstance(a, L) else a) for a in self.args)
+        s = STR[self.key][LANGS.index(LANG)]
+        return s % args if args else s.replace('%%', '%')
+
+
+def tr(key, *args):
+    return str(L(key, *args))
+
+
+def cls_abbr(cls):
+    return CLS_ABBR[LANG][CLS_ORDER.index(cls)] if cls in CLS_ORDER else '??'
+
+
+def spec_name(pl):
+    if LANG == 'ru' or pl.spec_id not in SPEC_ORDER:
+        return pl.spec
+    return SPEC_NAMES[LANG][SPEC_ORDER.index(pl.spec_id)]
+
+
+def system_lang():
+    try:
+        import locale
+        code = (locale.getlocale()[0] or '').lower()
+    except Exception:
+        code = ''
+    for k, names in (('uk', ('uk', 'ukrainian')), ('ru', ('ru', 'russian')), ('de', ('de', 'german')), ('it', ('it', 'italian')),
+                     ('fr', ('fr', 'french')), ('zh', ('zh', 'chinese'))):
+        if code.startswith(names):
+            return k
+    return 'en'
+
+
+class Player:
+    def __init__(self, guid, name):
+        self.guid, self.name = guid, name
+        self.cls, self.spec, self.role = '?', '', None
+        self.spec_id = 0
+        self.prep = None   # dict(ilvl, ench=[слоты], gems=[слоты], trinkets=[(id, ilvl)])
+
+    @property
+    def short(self):
+        return self.name.split('-')[0]
+
+
+class Stat:
+    def __init__(self):
+        self.dmg = self.heal = self.over = self.taken = 0
+        self.kicks = self.dispels = self.overcap = self.melee = 0
+        self.kick_names, self.missed, self.deaths, self.casts = [], [], [], []
+        self.feed = []   # (время, баллы, текст) для подробной ленты
+        self.mit = 0.0
+        self.avoid = 0
+        self.avoid_names = []
+        self.minhp = None
+        self.px = self.py = 0.0
+        self.pn = 0
+
+
+class Pull:
+    def __init__(self, t):
+        self.t0 = self.last = t
+        self.t1 = t
+        self.boss = False
+        self.name = ''
+        self.n = 0
+        self.mobs = {}
+        self.stats = defaultdict(Stat)
+        self.res = {}   # guid -> dict(pts, lo, hi, lines, quick, tip, feed)
+        self.kicked = self.passed = 0
+        self.timeline = []    # (время, игрок, способность, тип): защита, контроль, прерывания и кулдауны всей группы
+        self.deaths = []      # разборы смертей: кто, когда, вероятные причины, последние удары
+        self.dead = set()
+        self.wipe = False
+        self.pos = None
+
+    @property
+    def dur(self):
+        return max(0.001, self.t1 - self.t0)
+
+
+class Engine:
+    def __init__(self, kickable=(), known=None):
+        self.known = known if known is not None else {}   # guid -> {spellID: время последнего нажатия}
+        self.names = {}
+        self.players = {}
+        self.pet_owner = {}
+        self.me = None
+        self.key = None
+        self.pulls = []
+        self.cur = None
+        self.last_t = 0.0
+        self.day = 0
+        self.kickable = set(kickable) | DANGER['kick']
+        self.debuffs = defaultdict(dict)   # опасные дебаффы на игроках, которые нужно снимать
+        self.last_avoid = {}
+        self.casting = {}
+        self.kick = {}
+        self.mit_since = {}
+        self.mit_seen = set()
+        self.melee_total = Counter()
+        self.recent = defaultdict(lambda: deque(maxlen=14))   # последние удары по каждому игроку
+        self.last_heal = {}
+        self.active = set()     # игроки, замеченные в текущем ключе: прошлый состав не влияет на новый
+        self.left = False       # после конца ключа группа ушла в другую зону
+        self.key_seq = 0        # растёт при каждом сбросе, окно по нему возвращается к последнему пуллу
+        self.version = 0
+        self.errors = 0
+        self.lines = 0
+
+    # ---------- единицы ----------
+    def _grp(self, guid, name, flags):
+        if guid.startswith('Player-'):
+            p = self.players.get(guid)
+            fl = hx(flags)
+            if p is None:
+                if not fl & 0x7:
+                    return None
+                p = self.players[guid] = Player(guid, name)
+                self.version += 1
+            elif p.name == '?':
+                p.name = name
+            if self.me is None and fl & 0x1:
+                self.me = guid
+            self.active.add(guid)
+            return guid
+        o = self.pet_owner.get(guid)
+        return o if o in self.players else None
+
+    def _hostile(self, guid, flags):
+        return guid.startswith(('Creature-', 'Vehicle-')) and guid not in self.pet_owner and bool(hx(flags) & 0x40)
+
+    def _adv(self, f, off):
+        """Находит блок расширенного журнала и возвращает индекс первого поля суффикса."""
+        if len(f) < off + 14 or not f[off].startswith(GUIDP):
+            return off
+        for i in range(off + 8, min(off + 26, len(f) - 2)):
+            a, b = f[i], f[i + 1]
+            if '.' in a and '.' in b and '.' not in f[i + 2]:
+                try:
+                    x, y = float(a), float(b)
+                    int(f[i + 2])
+                except ValueError:
+                    continue
+                g = f[off]
+                if g in self.players:
+                    cur = self.cur
+                    if cur is not None:
+                        st = cur.stats[g]
+                        try:
+                            hp, mx = int(f[off + 2]), int(f[off + 3])
+                            if mx > 0 and hp > 0:
+                                pct = hp / mx
+                                if st.minhp is None or pct < st.minhp:
+                                    st.minhp = pct
+                        except ValueError:
+                            pass
+                        st.px += x
+                        st.py += y
+                        st.pn += 1
+                elif g.startswith('Pet-') and f[off + 1].startswith('Player-'):
+                    self.pet_owner[g] = f[off + 1]
+                return i + 5
+        return off
+
+    def _touch(self, t):
+        if self.cur is None:
+            self.cur = Pull(t)
+            self.version += 1
+        self.cur.last = t
+        return self.cur
+
+    # ---------- строки лога ----------
+    def feed(self, line):
+        sp = line.find('  ')
+        if sp < 0:
+            return
+        m = TS.search(line, 0, sp)
+        if not m:
+            return
+        self.lines += 1
+        t = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) + self.day
+        if t < self.last_t - 3600:
+            self.day += 86400
+            t += 86400
+        self.last_t = t
+        f = split_fields(line[sp + 2:].rstrip('\r\n'))
+        cur = self.cur
+        if cur is not None and not cur.boss and t - cur.last > GAP:
+            self._finalize(cur.last)
+        try:
+            if f[0] == 'COMBATANT_INFO':
+                self._gear(f[1], line)
+            self._event(f[0], f, t)
+        except (IndexError, ValueError):
+            self.errors += 1
+
+    def _event(self, ev, f, t):
+        if ev in DMG:
+            off = 9 if ev[0] == 'S' and ev[1] == 'W' else (10 if ev[0] == 'E' else 12)
+            suf = self._adv(f, off)
+            amt = int(float(f[suf]))
+            sg = self._grp(f[1], f[2], f[3])
+            if sg and self._hostile(f[5], f[7]):
+                cur = self._touch(t)
+                cur.stats[sg].dmg += max(0, amt)
+                cur.mobs.setdefault(f[5], f[6])
+            elif f[5].startswith('Player-') and self._hostile(f[1], f[3]):
+                dg = self._grp(f[5], f[6], f[7])
+                if dg:
+                    cur = self._touch(t)
+                    st = cur.stats[dg]
+                    st.taken += max(0, amt)
+                    self.recent[dg].append((t, f[2], None if off == 9 else (f[10] if off == 12 else f[9]), max(0, amt), f[9] if off == 12 else ''))
+                    if off == 12 and f[9] in DANGER['avoid'] and t - self.last_avoid.get((dg, f[9]), -99) > 2.5:
+                        self.last_avoid[(dg, f[9])] = t
+                        st.avoid += 1
+                        st.avoid_names.append(f[10])
+                        st.feed.append((t, -2, L('f_avoid', f[10])))
+                    if ev == 'SWING_DAMAGE':
+                        st.melee += 1
+                        self.melee_total[dg] += 1
+        elif ev == 'SWING_DAMAGE_LANDED':
+            self._adv(f, 9)
+        elif ev == 'SPELL_CAST_SUCCESS':
+            self._adv(f, 12)
+            if f[1].startswith('Player-'):
+                sg = self._grp(f[1], f[2], f[3])
+                if sg:
+                    if self.cur is not None:
+                        self.cur.stats[sg].casts.append(t)
+                    if f[9] in KICKS:
+                        self.kick[sg] = (f[9], t)
+                    if f[9] in RACIALS or f[9] in ABIL.get(self.players[sg].spec_id, ()):
+                        self.known.setdefault(sg, {})[f[9]] = t
+                        self.names[f[9]] = f[10]
+                    kind = 'K' if f[9] in KICKS else (UTIL.get(f[9]) or RACIALS.get(f[9]) or (None, None))[1]
+                    if kind and self.cur is not None:
+                        self.cur.stats[sg].feed.append((t, 0, L('f_cast', f[10])))
+                        self.cur.timeline.append((t, sg, f[10], kind))
+            else:
+                if f[9] in DANGER['cc'] and self.cur is not None:
+                    for x in self.active:
+                        self.cur.stats[x].feed.append((t, 0, L('f_cc', f[10])))
+                c = self.casting.pop(f[1], None)
+                if c and c[0] == f[9] and f[9] in self.kickable and self.cur is not None:
+                    self.cur.passed += 1
+                    for g, (sid, used) in self.kick.items():
+                        if t - used >= KICKS[sid]:
+                            st = self.cur.stats[g]
+                            st.missed.append(c[1])
+                            st.feed.append((t, -2, L('f_missed', c[1])))
+        elif ev == 'SPELL_CAST_START':
+            if f[1].startswith('Player-'):
+                sg = self._grp(f[1], f[2], f[3])
+                if sg and self.cur is not None:
+                    self.cur.stats[sg].casts.append(t)
+            elif self._hostile(f[1], f[3]):
+                self.casting[f[1]] = (f[9], f[10], t)
+        elif ev in ('SPELL_HEAL', 'SPELL_PERIODIC_HEAL'):
+            suf = self._adv(f, 12)
+            sg = self._grp(f[1], f[2], f[3])
+            if sg and self.cur is not None:
+                amt, over = int(float(f[suf])), int(float(f[suf + 2]))
+                if amt > over and f[5] in self.players:
+                    self.last_heal[f[5]] = t
+                st = self.cur.stats[sg]
+                st.heal += max(0, amt - over)
+                st.over += max(0, over)
+        elif ev in ('SPELL_ENERGIZE', 'SPELL_PERIODIC_ENERGIZE'):
+            suf = self._adv(f, 12)
+            if f[1].startswith('Player-') and self.cur is not None and f[1] in self.players:
+                if float(f[suf + 1]) > 0 and f[suf + 2].split('|')[0] != '0':
+                    self.cur.stats[f[1]].overcap += 1
+        elif ev == 'SPELL_INTERRUPT':
+            sg = self._grp(f[1], f[2], f[3])
+            self.casting.pop(f[5], None)
+            if f[12] not in self.kickable:
+                self.kickable.add(f[12])
+            if sg:
+                if f[1] == sg and f[9] in KICKS:
+                    self.kick[sg] = (f[9], t)
+                if self.cur is not None:
+                    st = self.cur.stats[sg]
+                    st.kicks += 1
+                    st.kick_names.append(f[13])
+                    st.feed.append((t, 2, L('f_kick', f[13])))
+                    self.cur.kicked += 1
+        elif ev == 'SPELL_DISPEL':
+            sg = self._grp(f[1], f[2], f[3])
+            if sg and self.cur is not None:
+                self.cur.stats[sg].dispels += 1
+                self.cur.stats[sg].feed.append((t, 1, L('f_dispel', f[13])))
+        elif ev in ('SPELL_AURA_APPLIED', 'SPELL_AURA_REMOVED'):
+            if f[9] in DANGER['dispel'] and f[5] in self.players:
+                if ev == 'SPELL_AURA_APPLIED':
+                    self.debuffs[f[5]][f[9]] = (t, f[10])
+                else:
+                    self.debuffs[f[5]].pop(f[9], None)
+            if f[9] in MIT and f[5] in self.players:
+                g = f[5]
+                if ev == 'SPELL_AURA_APPLIED':
+                    self.mit_since[g] = t
+                    self.mit_seen.add(g)
+                else:
+                    since = self.mit_since.pop(g, None)
+                    if since is not None and self.cur is not None:
+                        self.cur.stats[g].mit += t - max(since, self.cur.t0)
+        elif ev == 'UNIT_DIED':
+            g = f[5]
+            if g in self.players:
+                if self.cur is not None:
+                    self.cur.stats[g].deaths.append(t)
+                    self.cur.stats[g].feed.append((t, -10, L('f_death')))
+                    self._death(g, t)
+            else:
+                self.casting.pop(g, None)
+        elif ev == 'SPELL_SUMMON':
+            if f[1].startswith('Player-'):
+                self.pet_owner[f[5]] = f[1]
+        elif ev == 'COMBATANT_INFO':
+            spec = None
+            cand = [f[24]] + f[20:32] if len(f) > 24 else f[20:]
+            for v in cand:
+                if v.isdigit() and int(v) in SPECS:
+                    spec = int(v)
+                    break
+            p = self.players.get(f[1])
+            if p is None:
+                p = self.players[f[1]] = Player(f[1], '?')
+            if spec:
+                p.cls, p.spec, p.role = SPECS[spec]
+                p.spec_id = spec
+            self.active.add(f[1])
+            self.version += 1
+        elif ev == 'ENCOUNTER_START':
+            cur = self._touch(t)
+            cur.boss, cur.name = True, f[2]
+        elif ev == 'ENCOUNTER_END':
+            if self.cur is not None:
+                if len(f) > 5 and f[5] == '0':
+                    self.cur.wipe = True
+                self._finalize(t)
+        elif ev == 'CHALLENGE_MODE_START':
+            if self.cur is not None:
+                self._finalize(self.cur.last)
+            # Новый ключ или перезапуск того же: всё, что относится к прошлому забегу, сбрасывается.
+            self.pulls = []
+            self.key = {'name': f[1], 'inst': f[2], 'level': f[4], 't0': t, 't1': None, 'ok': None}
+            self.active, self.melee_total, self.casting, self.left = set(), Counter(), {}, False
+            self.key_seq += 1
+            self.version += 1
+        elif ev == 'ZONE_CHANGE':
+            k = self.key
+            if k and f[1] != k['inst']:
+                if k['t1'] is None:          # вышли из подземелья, не закончив ключ
+                    if self.cur is not None:
+                        self._finalize(self.cur.last)
+                    k['t1'] = t
+                self.left = True
+                self.version += 1
+        elif ev == 'CHALLENGE_MODE_END':
+            if self.key and self.key['t1'] is None and t - self.key['t0'] > 30:
+                if self.cur is not None:
+                    self._finalize(self.cur.last)
+                self.key['t1'], self.key['ok'] = t, f[2] == '1'
+                self.version += 1
+
+    def _gear(self, guid, raw):
+        items = [(int(a), int(b), [x for x in c.split(',') if x and x != '0'], [x for x in e.split(',') if x and x != '0']) for a, b, c, _d, e in GEAR.findall(raw)]
+        if len(items) < 16:
+            return
+        pl = self.players.get(guid)
+        if pl is None:
+            pl = self.players[guid] = Player(guid, '?')
+        worn = [it for i, it in enumerate(items[:17]) if it[0] and i != 3]   # без рубашки
+        pl.prep = {
+            'ilvl': round(sum(it[1] for it in worn) / max(1, len(worn))),
+            'ench': [i for i in ENCH_SLOTS if items[i][0] and not items[i][2]],
+            'gems': [i for i in GEM_SLOTS if items[i][0] and not items[i][3]],
+            'trinkets': [(it[0], it[1]) for it in items[12:14] if it[0]],
+        }
+        self.version += 1
+
+    def idle(self):
+        """Вызывается, когда файл давно не растёт: закрывает зависший пулл."""
+        if self.cur is not None and not self.cur.boss:
+            self._finalize(self.cur.last)
+
+    # ---------- итог пулла ----------
+    def tank(self):
+        for g in sorted(self.active):
+            if self.players[g].role == T:
+                return g
+        if self.melee_total:
+            g, n = self.melee_total.most_common(1)[0]
+            if n >= 0.6 * sum(self.melee_total.values()):
+                return g
+        return None
+
+    def _finalize(self, t1):
+        p, self.cur = self.cur, None
+        p.t1 = max(t1, p.t0)
+        for g, since in self.mit_since.items():
+            p.stats[g].mit += p.t1 - max(since, p.t0)
+        self.version += 1
+        if not p.boss and (not p.mobs or p.dur < 3):
+            return
+        k = self.key
+        if k and k['t1'] is not None and p.t0 >= k['t1']:
+            if not self.left:
+                return                      # бой в том же подземелье после конца ключа в разбор не идёт
+            self.key, self.pulls, self.left = None, [], False   # началось что-то новое вне ключа
+            self.active, self.melee_total = set(p.stats) & set(self.players), Counter()
+            self.key_seq += 1
+        p.n = len(self.pulls) + 1
+        if not p.boss:
+            top = Counter(p.mobs.values()).most_common(1)[0][0]
+            n = len(p.mobs)
+            p.name = L('trash', n, top)
+        tank = self.tank()
+        offtank = sum(st.melee for g, st in p.stats.items() if g != tank) if tank else 0
+        for g, st in p.stats.items():
+            if g in self.players and (st.dmg or st.heal or st.taken or st.casts):
+                p.res[g] = self._score(self.players[g], st, p, g == tank, offtank)
+        if tank and p.stats[tank].pn:
+            st = p.stats[tank]
+            p.pos = (st.px / st.pn, st.py / st.pn)
+        if len(p.dead) >= max(3, len(p.res) - 1):
+            p.wipe = True
+        self.pulls.append(p)
+
+    def _death(self, g, t):
+        """Разбор смерти в духе Wipefest: последние удары и вероятные причины. Это подсказка, а не приговор."""
+        cur, pl, tank = self.cur, self.players[g], self.tank()
+        hits = [e for e in self.recent[g] if t - e[0] <= 6]
+        span = t - hits[0][0] if hits else 0
+        causes, resp = [], []
+        last = hits[-1] if hits else None
+        if last and last[4] and last[4] in self.kickable:
+            ready = sorted(self.players[x].short for x, (sid, used) in self.kick.items() if x in self.active and x not in cur.dead and t - used >= KICKS[sid])
+            causes.append(L('c_kick', last[2], ready) if ready else L('c_kick0', last[2]))
+            resp += ready
+        swings = sum(1 for e in hits if e[2] is None)
+        if tank and g != tank and swings >= 3 and swings * 2 >= len(hits):
+            causes.append(L('c_aggro', swings))
+            resp.append(self.players[tank].short)
+        bad = [nm for since, nm in self.debuffs.get(g, {}).values() if t - since >= 2]
+        if bad:
+            dispellers = sorted(self.players[x].short for x in self.active if x != g and x not in cur.dead and self.players[x].role == H)
+            causes.append(L('c_dispel', bad[:2], dispellers or [L('nobody')]))
+            resp += dispellers
+        unused = self._ready(pl, 'D', t)
+        if unused:
+            causes.append(L('c_def', unused[:3]))
+            resp.append(pl.short)
+        if g == tank and g in self.mit_seen and g not in self.mit_since:
+            causes.append(L('c_mit'))
+            resp.append(pl.short)
+        healers = [self.players[x].short for x in self.active if self.players[x].role == H and x != g and x not in cur.dead]
+        lh = self.last_heal.get(g)
+        if hits and span >= 3 and healers and (lh is None or t - lh >= 4):
+            causes.append(L('c_heal', round(span if lh is None else min(t - lh, 30))))
+            resp += healers
+        if not causes and hits:
+            causes.append(L('c_burst', short(sum(e[3] for e in hits)), max(1, round(span))))
+        cur.dead.add(g)
+        group = {x: [(c[0], c[2]) for c in cur.timeline if c[1] == x and t - 15 <= c[0] <= t] for x in self.active if x in self.players}
+        cur.deaths.append({'t': t, 'g': g, 'causes': causes, 'resp': sorted(set(resp)), 'hits': [(e[0], e[1], e[2], e[3]) for e in hits[-8:]], 'group': group})
+
+    def _ready(self, pl, kinds, at, since=None):
+        """Известные способности игрока нужного типа, готовые к моменту at (и не нажатые после since)."""
+        out, spec = [], ABIL.get(pl.spec_id, {})
+        for sid, last in self.known.get(pl.guid, {}).items():
+            info = RACIALS.get(sid) or spec.get(sid)
+            if not info or info[1] not in kinds:
+                continue
+            if since is not None and last >= since:
+                continue
+            if last + info[2] <= at:
+                nm = self.names.get(sid, info[0])
+                out.append(L('racial', nm) if sid in RACIALS else nm)
+        return sorted(set(out), key=str)
+
+    def _score(self, pl, st, p, is_tank, offtank):
+        dur, lines, lo, hi = p.dur, [], 0, 0
+        role = T if is_tank else (pl.role or D)
+        if pl.guid in self.kick or st.kicks:
+            hi += max(4, min(2 * st.kicks, 8))
+            lo += 6
+            if st.kicks:
+                lines.append((min(2 * st.kicks, 8), L('kick', st.kicks, sorted(set(st.kick_names))[:3]), 'kick'))
+            if st.missed:
+                n = len(st.missed)
+                lines.append((-min(2 * n, 6), L('missed', n, sorted(set(st.missed))[:3]), 'missed'))
+        lo += 12
+        for d in st.deaths:
+            ready = self._ready(pl, 'D', d)
+            if ready:
+                lines.append((-12, L('death_def', clock(d - p.t0), ready[:3]), 'death_def'))
+            else:
+                lines.append((-10, L('death', clock(d - p.t0)), 'death'))
+        if (p.boss or dur >= 40) and not st.deaths:
+            held = self._ready(pl, 'C', p.t0, since=p.t0)
+            spec_tab = ABIL.get(pl.spec_id, {})
+            if any((RACIALS.get(k) or spec_tab.get(k, ('', '')))[1] == 'C' for k in self.known.get(pl.guid, {})):
+                lo += 3
+            if held:
+                lines.append((-min(len(held), 3), L('cds', held[:4]), 'cds'))
+        if is_tank and dur >= 10:
+            if pl.guid in self.mit_seen:
+                hi += 4
+                lo += 5
+                up = min(1.0, st.mit / dur)
+                pts = 4 if up >= 0.8 else 1 if up >= 0.6 else -2 if up >= 0.45 else -5
+                lines.append((pts, L('mit', round(up * 100), round(dur - st.mit)), 'mit'))
+            lo += 5
+            if offtank >= 3:
+                lines.append((-min(offtank // 3, 5), L('aggro', offtank), 'aggro'))
+        end = min(st.deaths) if st.deaths else p.t1
+        if role != H and st.casts and end - p.t0 >= 10:
+            hi += 3
+            lo += 6
+            idle, prev = 0.0, p.t0
+            for c in sorted(st.casts):
+                if c > end:
+                    break
+                idle += max(0.0, c - prev - GRACE)
+                prev = c
+            idle += max(0.0, end - prev - GRACE)
+            share = idle / (end - p.t0)
+            if share < 0.05:
+                lines.append((3, L('active'), 'active'))
+            elif share >= 0.12:
+                lines.append((-3 if share < 0.25 else -6, L('idle', round(idle), round(share * 100)), 'idle'))
+        if st.dispels:
+            pts = min(st.dispels, 4)
+            hi += pts
+            lines.append((pts, L('dispel', st.dispels), 'dispel'))
+        lo += 4
+        if st.avoid:
+            lines.append((-min(2 * st.avoid, 6), L('avoid', st.avoid, sorted(set(st.avoid_names))[:3]), 'avoid'))
+        if st.overcap >= 4:
+            lo += 2
+            lines.append((-1 if st.overcap < 8 else -2, L('overcap', st.overcap), 'overcap'))
+        lines.sort(key=lambda x: x[0])
+        quick = []
+        if is_tank and pl.guid in self.mit_seen:
+            quick.append((L('q_mit'), '%d%%' % round(min(1.0, st.mit / dur) * 100)))
+        elif role == H:
+            quick.append((L('q_hps'), short(st.heal / dur)))
+        else:
+            quick.append((L('q_dps'), short(st.dmg / dur)))
+        total = p.kicked + p.passed
+        quick.append((L('q_kicks'), L('x_of_y', st.kicks, total) if total else str(st.kicks)))
+        quick.append((L('q_hp'), '—' if st.minhp is None else '%d%%' % round(st.minhp * 100)))
+        tip = L('tip_' + lines[0][2]) if lines and lines[0][0] < 0 else L('tip_ok')
+        feed = [(t - p.t0, pts, txt) for t, pts, txt in sorted(st.feed, key=lambda x: x[0]) if p.t0 <= t <= p.t1 + 1]
+        return {'pts': sum(x[0] for x in lines), 'lo': lo, 'hi': hi, 'lines': lines, 'quick': quick, 'tip': tip, 'feed': feed}
+
+    def key_score(self, guid):
+        pts = lo = hi = n = 0
+        for p in self.pulls:
+            r = p.res.get(guid)
+            if r:
+                pts, lo, hi, n = pts + r['pts'], lo + r['lo'], hi + r['hi'], n + 1
+        if not n or hi == 0:
+            return None, pts
+        return max(0, min(100, round(100 * (pts + lo) / (hi + lo)))), pts
+
+
+# ---------- файл лога ----------
+def find_log_dirs():
+    out = []
+    for drive in 'CDEFG':
+        for mid in ('Program Files (x86)\\', 'Program Files\\', '', 'Games\\', 'Blizzard\\'):
+            d = '%s:\\%sWorld of Warcraft\\_retail_\\Logs' % (drive, mid)
+            if os.path.isdir(d):
+                out.append(d)
+    return out
+
+
+def newest_log(d):
+    files = glob.glob(os.path.join(d, 'WoWCombatLog*.txt'))
+    return max(files, key=os.path.getmtime) if files else None
+
+
+def load_cfg():
+    try:
+        with open(CFG, encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cfg(cfg):
+    try:
+        with open(CFG, 'w', encoding='utf-8') as fh:
+            json.dump(cfg, fh, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+def resume_offset(path, window=96 << 20):
+    """Если программу перезапустили посреди ключа, читаем лог с начала этого ключа, иначе с конца файла."""
+    size = os.path.getsize(path)
+    if time.time() - os.path.getmtime(path) > 1800:
+        return size
+    start = max(0, size - window)
+    with open(path, 'rb') as fh:
+        fh.seek(start)
+        data = fh.read()
+    i = data.rfind(b'  CHALLENGE_MODE_START,')
+    if i < 0 or data.rfind(b'  CHALLENGE_MODE_END,') > i:
+        return size
+    return start + data.rfind(b'\n', 0, i) + 1
+
+
+class Tail:
+    def __init__(self, path, from_start, pos=None):
+        self.path = path
+        self.pos = pos if pos is not None else (0 if from_start else os.path.getsize(path))
+        self.rest = b''
+
+    def read(self, limit=8 << 20):
+        try:
+            size = os.path.getsize(self.path)
+        except OSError:
+            return []
+        if size < self.pos:
+            self.pos, self.rest = 0, b''
+        if size == self.pos:
+            return []
+        with open(self.path, 'rb') as fh:
+            fh.seek(self.pos)
+            data = fh.read(min(size - self.pos, limit))
+        self.pos += len(data)
+        data = self.rest + data
+        cut = data.rfind(b'\n')
+        self.rest = data[cut + 1:]
+        return data[:cut + 1].decode('utf-8', 'replace').split('\n')
+
+    def progress(self):
+        try:
+            return self.pos / max(1, os.path.getsize(self.path))
+        except OSError:
+            return 1.0
+
+
+# ---------- встроенный игровой аддон-компаньон ----------
+# Программа сама кладёт его в Interface/AddOns. Он включает запись лога в подземельях и сохраняет
+# надетые вещи и вещи из сумок в SavedVariables (файл обновляется при /reload и выходе из игры).
+ADDON_VER = '1'
+ADDON_TOC = '''## Interface: 120000, 120001, 120005, 120007, 120100, 120105
+## Title: M+ Coach
+## Notes: Combat logging in dungeons and gear export for the M+ Coach desktop app
+## Version: %s
+## SavedVariables: MPlusCoachDB
+MPlusCoach.lua
+''' % ADDON_VER
+ADDON_LUA = r'''MPlusCoachDB = MPlusCoachDB or {}
+local f = CreateFrame("Frame")
+
+local function scan()
+  local name, realm = UnitFullName("player")
+  if not name then return end
+  realm = realm or GetNormalizedRealmName() or ""
+  local items = {}
+  local function add(link, where)
+    if not link then return end
+    local id, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
+    if not id or not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_NON_EQUIP_IGNORE" or equipLoc == "INVTYPE_BAG" then return end
+    local ilvl = C_Item.GetDetailedItemLevelInfo(link) or 0
+    local iname = C_Item.GetItemInfo(link) or ""
+    items[#items + 1] = table.concat({ where, equipLoc, id, ilvl, (iname:gsub("[|\"\\]", "")) }, "|")
+  end
+  for slot = 1, 17 do add(GetInventoryItemLink("player", slot), "E") end
+  for bag = 0, 5 do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) do
+      add(C_Container.GetContainerItemLink(bag, slot), "B")
+    end
+  end
+  MPlusCoachDB[name .. "-" .. realm] = { time = time(), items = items }
+end
+
+local function logging()
+  local _, kind = IsInInstance()
+  if kind == "party" and not LoggingCombat() then
+    C_CVar.SetCVar("advancedCombatLogging", "1")
+    LoggingCombat(true)
+  end
+end
+
+for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_LOGOUT", "ZONE_CHANGED_NEW_AREA" }) do
+  f:RegisterEvent(ev)
+end
+f:SetScript("OnEvent", function(_, ev)
+  if ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then logging() end
+  if not InCombatLockdown() then scan() end
+end)
+'''
+BAG_ITEM = re.compile(r'"([EB])\|(INVTYPE_\w+)\|(\d+)\|(\d+)\|([^"]*)"')
+BAG_CHAR = re.compile(r'\["([^"\]]+)"\]\s*=\s*\{')
+
+
+def install_addon(logs_dir):
+    """Кладёт аддон в папку игры рядом с Logs. Возвращает True, если файлы на месте."""
+    base = os.path.dirname(os.path.normpath(logs_dir or ''))
+    addons = os.path.join(base, 'Interface', 'AddOns')
+    if not logs_dir or not os.path.isdir(addons):
+        return False
+    d = os.path.join(addons, 'MPlusCoach')
+    try:
+        os.makedirs(d, exist_ok=True)
+        for name, body in (('MPlusCoach.toc', ADDON_TOC), ('MPlusCoach.lua', ADDON_LUA)):
+            path = os.path.join(d, name)
+            old = open(path, encoding='utf-8').read() if os.path.exists(path) else None
+            if old != body:
+                with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+                    fh.write(body)
+        return True
+    except OSError:
+        return False
+
+
+def read_bags(logs_dir):
+    """Читает SavedVariables аддона: {'имя-мир' в нижнем регистре: [(где, слот, id, ilvl, название)]}."""
+    base = os.path.dirname(os.path.normpath(logs_dir or ''))
+    out = {}
+    for path in glob.glob(os.path.join(base, 'WTF', 'Account', '*', 'SavedVariables', 'MPlusCoach.lua')):
+        try:
+            text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        marks = [(m.start(), m.group(1)) for m in BAG_CHAR.finditer(text) if m.group(1) != 'items']
+        for n, (pos, who) in enumerate(marks):
+            end = marks[n + 1][0] if n + 1 < len(marks) else len(text)
+            items = [(a, b, int(c), int(d), e) for a, b, c, d, e in BAG_ITEM.findall(text[pos:end])]
+            if items:
+                out[who.lower().replace(' ', '')] = items
+    return out
+
+
+# ---------- окно ----------
+# Окно — это страница по утверждённому макету. Программа отдаёт её с локального адреса
+# и открывает в отдельном окне без вкладок (Microsoft Edge в режиме приложения), поверх игры.
+RUNES = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22480%22 viewBox=%220 0 400 480%22 fill=%22none%22 stroke=%22%23E8EEFF%22 stroke-opacity=%220.085%22 stroke-width=%221.3%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M0 120C60 120 92 62 150 70S232 172 292 150S360 120 400 120%22/%3E%3Cpath d=%22M262 0C262 52 198 92 210 152S302 252 250 322S262 432 262 480%22/%3E%3Cpath d=%22M150 70C150 40 180 22 202 34a12 12 0 1 1-15 12%22/%3E%3Cpath d=%22M250 322C218 340 188 374 196 412a14 14 0 1 0 19-12%22/%3E%3Cpath d=%22M210 152C180 170 150 190 140 214%22/%3E%3Cpath d=%22M292 150C320 176 338 226 334 268%22/%3E%3Cpath d=%22M156.0 269.4A46 46 0 1 1 114.4 210.1A35.9 35.9 0 0 0 156.0 269.4z%22/%3E%3Cpath d=%22M307.0 289.9A27 27 0 1 1 328.2 326.7A21.1 21.1 0 0 0 307.0 289.9z%22/%3E%3Cpath d=%22M58.1 416.7A15 15 0 1 1 80.3 408.6A11.7 11.7 0 0 0 58.1 416.7z%22/%3E%3Cpath d=%22M352.9 41.0A13 13 0 1 1 333.6 48.0A10.1 10.1 0 0 0 352.9 41.0z%22/%3E%3Cpath d=%22M198.8 244.6A9 9 0 1 1 203.6 231.2A7.0 7.0 0 0 0 198.8 244.6z%22/%3E%3Cpath d=%22M106.4 319.8A64 64 0 0 1 59.6 219.3%22/%3E%3Cpath d=%22M74.0 321.8A76 76 0 0 1 37.2 242.8%22/%3E%3Cpath d=%22M353.0 263.6A42 42 0 0 1 364.2 327.0%22/%3E%3Cpath d=%22M378.8 273.0A54 54 0 0 1 382.7 318.5%22/%3E%3Cpath d=%22M66 389C60 350 80 318 100 302%22/%3E%3Cpath d=%22M346 65C350 84 372 100 400 104%22/%3E%3Cpath d=%22M0 104C10 106 20 112 26 120%22/%3E%3Cpath d=%22M52.0 55.0v10.0M47.0 60.0h10.0%22/%3E%3Cpath d=%22M300.0 416.0v8.0M296.0 420.0h8.0%22/%3E%3Cpath d=%22M168.0 326.5v7.0M164.5 330.0h7.0%22/%3E%3Cpath d=%22M376.0 205.0v6.0M373.0 208.0h6.0%22/%3E%3Ccircle cx=%2266.7%22 cy=%22210.7%22 r=%221.4%22/%3E%3Ccircle cx=%2278.1%22 cy=%22201.7%22 r=%221.9%22/%3E%3Ccircle cx=%2292.2%22 cy=%22195.1%22 r=%222.4%22/%3E%3Ccircle cx=%22108.7%22 cy=%22192.1%22 r=%222.9%22/%3E%3Ccircle cx=%22357.9%22 cy=%22333.1%22 r=%222.6%22/%3E%3Ccircle cx=%22349.1%22 cy=%22338.4%22 r=%222.1%22/%3E%3Ccircle cx=%22339.3%22 cy=%22341.4%22 r=%221.6%22/%3E%3Ccircle cx=%22329.8%22 cy=%22341.9%22 r=%221.2%22/%3E%3Ccircle cx=%22232.0%22 cy=%22418.0%22 r=%221.6%22/%3E%3Ccircle cx=%22120.0%22 cy=%22150.0%22 r=%221.5%22/%3E%3Ccircle cx=%2230.0%22 cy=%22300.0%22 r=%221.3%22/%3E%3Ccircle cx=%22372.0%22 cy=%22372.0%22 r=%221.5%22/%3E%3Ccircle cx=%22214.0%22 cy=%2296.0%22 r=%221.3%22/%3E%3C/svg%3E"
+PAGE = r'''<!doctype html>
+<html><head><meta charset="utf-8"><title>M+ Coach</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Comfortaa:wght@400;600;700&family=Philosopher:wght@400;700&family=Cormorant+Garamond:wght@500;600;700&family=Tenor+Sans&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat+Alternates:wght@400;600;700&family=Raleway:wght@400;600;700&family=Manrope:wght@400;600;700&family=Rubik:wght@400;600;700&family=Golos+Text:wght@400;600;700&family=Onest:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poiret+One&family=Marmelad&family=Forum&family=El+Messiri:wght@400;600;700&family=Alegreya+Sans:wght@400;700&family=Lora:wght@400;600;700&display=swap">
+<style>
+html,body{margin:0;min-height:100%}
+body{font-family:var(--font),'Segoe UI',system-ui,sans-serif;color:#F4F0FB;font-variant-numeric:tabular-nums;min-height:100vh;user-select:none;
+background:url("__RUNES__") 0 0/400px 480px,linear-gradient(180deg,rgb(var(--top)) 0%,rgb(var(--mid)) 42%,rgb(var(--bot)) 100%);background-attachment:fixed,fixed}
+:root{--top:217,209,235;--mid:156,134,201;--bot:48,37,67;--panel:40,30,60;--btn:42,24,64;--btn-text:#F4F0FB;--btn-plus:#B8E3F2;--btn-minus:#F2A0B7;--head:#2A2238;--head-muted:#4A4160;--big-plus:#1F5B7A;--big-minus:#9A2F52;--accent:#D8C2F5;--font:'El Messiri'}
+.wrap{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;min-height:100vh;box-sizing:border-box}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;color:var(--head)}
+.brand{font-weight:800;font-size:15px}
+.status{font-size:12px;color:var(--head-muted);margin-top:2px;line-height:1.35}
+.status.live{color:var(--head);font-weight:700}
+.glass{border:0;background:linear-gradient(135deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.06) 46%,rgba(255,255,255,0) 100%),rgba(var(--btn),.46);
+backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 1px 0 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(255,255,255,.08),0 8px 24px rgba(20,12,36,.22);
+color:var(--btn-text);font:inherit;cursor:pointer;transition:background .15s}
+.glass:hover{background:linear-gradient(135deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.1) 46%,rgba(255,255,255,.02) 100%),rgba(var(--btn),.5)}
+.icons{display:flex;gap:6px}
+.icon{width:34px;height:34px;border-radius:10px;font-size:16px;line-height:1}
+.party{display:flex;gap:6px}
+.tile{flex:1;min-height:66px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 0}
+.tile.sel{background:linear-gradient(135deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.04) 46%,rgba(255,255,255,0) 100%),rgba(var(--btn),.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 0 var(--accent),0 8px 24px rgba(20,12,36,.26)}
+.badge{position:relative;width:30px;height:30px;border-radius:8px;overflow:hidden;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pts{font-size:12px;font-weight:700}
+.tile .pts.plus{color:var(--btn-plus)}.tile .pts.minus{color:var(--btn-minus)}.tile .pts.muted{color:var(--btn-text);opacity:.7}
+.plus{color:#B8E3F2}.minus{color:#F2A0B7}.muted{color:#D6CEE8}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--head)}
+.head small{display:block;font-size:12px;color:var(--head-muted)}
+.head h1{margin:2px 0 0;font-size:18px;font-weight:700}
+.big{font-size:36px;font-weight:800;white-space:nowrap}
+.big.plus{color:var(--big-plus)}.big.minus{color:var(--big-minus)}
+.stats{display:flex;gap:8px}
+.stat{flex:1;background:rgba(var(--panel),.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat span{font-size:11px;color:#D6CEE8}.stat b{font-size:16px;font-weight:700}
+.panel{background:rgba(var(--panel),.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.panel h2{margin:0;font-size:13px;font-weight:700}
+.panel small{font-size:12px;color:#D6CEE8}
+.row{display:flex;gap:10px;font-size:14px;line-height:1.35}.row span:first-child{flex:1}.row b{font-weight:700;white-space:nowrap}
+.row i{font-style:normal;color:#D6CEE8;min-width:34px}
+details summary{cursor:pointer;font-size:14px;line-height:1.35;list-style:none;display:flex;gap:8px}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:'\25B8';color:#D6CEE8}
+details[open] summary::before{content:'\25BE'}
+details>div,details>small{margin-top:8px}
+details small{display:block}
+.bottom{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.scoreline{display:flex;justify-content:space-between;font-size:12px;color:#D6CEE8}.scoreline b{color:#F4F0FB}
+.bar{height:6px;background:rgba(255,255,255,.14);border-radius:3px}.bar div{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.22) 0%,var(--accent) 72%,#fff 100%);transition:width .4s}
+.btn{min-height:44px;border-radius:10px;font-weight:700;font-size:14px}
+.menu{position:absolute;right:18px;top:58px;background:rgba(var(--panel),.95);border-radius:12px;padding:6px;display:none;flex-direction:column;z-index:5;min-width:210px;box-shadow:0 10px 30px rgba(20,12,36,.35)}
+.menu.open{display:flex}
+.menu label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:6px 10px}
+.menu input[type=color]{width:44px;height:28px;border:0;border-radius:8px;background:transparent;padding:0;cursor:pointer}
+.menu select{font:inherit;font-size:13px;color:#F4F0FB;background:rgba(255,255,255,.1);border:0;border-radius:8px;padding:6px 8px;max-width:150px}
+.menu select option{color:#241B36}
+.menu button{background:transparent;border:0;color:#F4F0FB;font:inherit;font-size:13px;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer}
+.menu button:hover{background:rgba(255,255,255,.1)}
+.menu hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 6px}
+.empty{color:var(--head);font-size:14px}
+</style></head>
+<body><div class="wrap" id="app"></div>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cls = n => n < 0 ? 'minus' : n > 0 ? 'plus' : 'muted';
+const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '+') + Math.abs(n);
+let menuOpen = false, last = '';
+const badIcons = new Set();
+const openDeaths = new Set();
+document.addEventListener('toggle', e => { const id = e.target.dataset && e.target.dataset.d; if (id) { e.target.open ? openDeaths.add(id) : openDeaths.delete(id); } }, true);
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, k) => a.map((x, i) => Math.round(x * (1 - k) + b[i] * k));
+const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+let themeKey = '';
+function applyTheme(t) {
+  const k = t.bg + t.btn + t.font;
+  if (k === themeKey) return;
+  themeKey = k;
+  const bg = hex(t.bg), btn = hex(t.btn), top = mix(bg, [255, 255, 255], .62), r = document.documentElement.style;
+  const light = lum(mix(top, bg, .35)) > .3;
+  r.setProperty('--top', top.join(','));
+  r.setProperty('--mid', bg.join(','));
+  r.setProperty('--bot', mix(bg, [18, 10, 34], .78).join(','));
+  r.setProperty('--panel', mix(bg, [14, 8, 28], .82).join(','));
+  r.setProperty('--btn', btn.join(','));
+  const darkText = lum(mix(mix(top, bg, .5), btn, .5)) > .36;
+  r.setProperty('--btn-text', darkText ? '#241B36' : '#F4F0FB');
+  r.setProperty('--btn-plus', darkText ? '#1F5B7A' : '#B8E3F2');
+  r.setProperty('--btn-minus', darkText ? '#9A2F52' : '#F2A0B7');
+  r.setProperty('--head', light ? '#2A2238' : '#F4F0FB');
+  r.setProperty('--head-muted', light ? '#4A4160' : '#D6CEE8');
+  r.setProperty('--big-plus', light ? '#1F5B7A' : '#B8E3F2');
+  r.setProperty('--big-minus', light ? '#9A2F52' : '#F2A0B7');
+  r.setProperty('--accent', 'rgb(' + mix(bg, [255, 255, 255], .5).join(',') + ')');
+  r.setProperty('--font', "'" + t.font + "'");
+}
+function badIcon(img) { badIcons.add(img.getAttribute('src')); img.remove(); last = ''; }
+function render(s) {
+  applyTheme(s.theme);
+  if (menuOpen && document.querySelector('.menu.open') && last) return;   // пока открыто меню, страницу не перерисовываем
+  const key = JSON.stringify(s) + menuOpen;
+  if (key === last) return;
+  last = key;
+  let h = '<div class="top"><div><div class="brand">M+ Coach</div><div class="status' + (s.fighting ? ' live' : '') + '">' + esc(s.status) + '</div></div>'
+    + '<div class="icons"><button class="glass icon" data-a="do=prev" aria-label="prev">‹</button><button class="glass icon" data-a="do=next" aria-label="next">›</button>'
+    + '<button class="glass icon" data-m="1" aria-label="menu">⋯</button></div></div>';
+  h += '<div class="menu' + (menuOpen ? ' open' : '') + '"><button data-a="do=dir">' + esc(s.t.m_dir) + '</button><button data-a="do=file">' + esc(s.t.m_file) + '</button><hr>'
+    + s.langs.map(l => '<button data-a="do=lang&v=' + l[0] + '">' + (l[0] === s.lang ? '• ' : '   ') + esc(l[1]) + '</button>').join('') + '<hr>'
+    + '<label>' + esc(s.t.th_bg) + '<input type="color" data-th="bg" value="' + s.theme.bg + '"></label>'
+    + '<label>' + esc(s.t.th_btn) + '<input type="color" data-th="btn" value="' + s.theme.btn + '"></label>'
+    + '<label>' + esc(s.t.th_font) + '<select data-th="font">' + s.fonts.map(f => '<option' + (f === s.theme.font ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></label>'
+    + '<button data-a="do=theme_reset">' + esc(s.t.th_reset) + '</button></div>';
+  if (s.combat) {
+    h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small></div>';
+  } else if (!s.pull) {
+    h += '<div class="empty">' + esc(s.t.first) + '</div>';
+  } else {
+    h += '<div class="party">' + s.roster.map(r => '<button class="glass tile' + (r.sel ? ' sel' : '') + '" data-a="do=pick&g=' + encodeURIComponent(r.g) + '" aria-label="' + esc(r.name) + '">'
+      + '<span class="badge" style="background:' + r.bg + ';color:' + r.fg + '">' + esc(r.abbr) + (src => src ? '<img src="' + src + '" alt="" onerror="badIcon(this)">' : '')(r.icons.find(u => !badIcons.has(u))) + '</span><span class="pts ' + cls(r.pts) + '">' + sign(r.pts) + '</span></button>').join('') + '</div>';
+    const p = s.pull;
+    h += '<div class="head"><div><small>' + esc(p.header) + '</small><h1>' + esc(p.name) + '</h1></div><div class="big ' + (p.pts < 0 ? 'minus' : 'plus') + '">' + sign(p.pts) + '</div></div>';
+    h += '<div class="stats">' + p.quick.map(q => '<div class="stat"><span>' + esc(q[0]) + '</span><b>' + esc(q[1]) + '</b></div>').join('') + '</div>';
+    if (p.deaths.length && !s.show_feed) {
+      h += '<div class="panel"><h2 class="minus">' + esc(p.deaths_title) + '</h2>' + (p.wipe ? '<div class="row"><span>' + esc(p.wipe) + '</span></div>' : '')
+        + p.deaths.map(d => '<details data-d="' + d.id + '"' + (openDeaths.has(d.id) ? ' open' : '') + '><summary><span><b>' + esc(d.title) + '</b>' + (d.cause ? '<br>' + esc(d.cause) : '') + '</span></summary>'
+          + (d.resp ? '<small>' + esc(d.resp) + '</small>' : '') + '<small>' + esc(d.hits.length ? s.t.d_hits : s.t.d_nohits) + '</small>'
+          + d.hits.map(x => '<div class="row"><i>' + x[0] + '</i><span>' + esc(x[1]) + '</span><b>' + esc(x[2]) + '</b></div>').join('')
+          + '<small>' + esc(s.t.d_group) + '</small>' + d.group.map(x => '<div class="row"><span><b>' + esc(x[0]) + '</b>: <span class="' + (x[2] ? '' : 'muted') + '">' + esc(x[1]) + '</span></span></div>').join('') + '</details>').join('') + '</div>';
+    }
+    if (s.show_feed) {
+      h += '<div class="panel"><h2 class="muted">' + esc(s.t.feed_title) + '</h2>' + (p.feed.length ? p.feed.map(f => '<div class="row"><i>' + f[0] + '</i><span>' + esc(f[1]) + '</span>' + (f[2] ? '<b class="' + cls(f[2]) + '">' + sign(f[2]) + '</b>' : '') + '</div>').join('') : '<small>' + esc(s.t.feed_empty) + '</small>') + '</div>';
+      h += '<div class="panel"><h2 class="muted">' + esc(p.gear_title) + '</h2>' + p.gear.map(g => '<div class="row"><span class="' + g[0] + '">' + esc(g[1]) + '</span></div>').join('') + '</div>';
+    } else {
+      for (const blk of [p.lost, p.earned]) if (blk.items.length)
+        h += '<div class="panel"><h2 class="' + blk.cls + '">' + esc(blk.title) + '</h2>' + blk.items.map(x => '<div class="row"><span>' + esc(x[0]) + '</span><b class="' + blk.cls + '">' + sign(x[1]) + '</b></div>').join('') + '</div>';
+      h += '<div class="panel"><small>' + esc(s.t.tip_title) + '</small><div class="row"><span>' + esc(p.tip) + '</span></div></div>';
+    }
+    h += '<div class="bottom"><div class="scoreline"><span>' + esc(s.t.key_score) + '</span><b>' + esc(p.score_text) + '</b></div><div class="bar"><div style="width:' + p.score + '%"></div></div>'
+      + '<button class="glass btn" data-a="do=feed">' + esc(s.show_feed ? s.t.btn_back : s.t.btn_feed) + '</button></div>';
+  }
+  document.getElementById('app').innerHTML = h;
+}
+async function call(q) { try { render(await (await fetch(q)).json()); } catch (e) {} }
+let themeTimer = 0;
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.th;
+  if (!k) return;
+  clearTimeout(themeTimer);
+  const q = '/a?do=theme&' + k + '=' + encodeURIComponent(e.target.value);
+  themeTimer = setTimeout(() => fetch(q).then(r => r.json()).then(s => applyTheme(s.theme)), 60);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('.menu') && !e.target.closest('[data-a]')) return;   // выбор цвета и шрифта не закрывает меню
+  if (e.target.closest('details')) return;                                  // раскрытие разбора смерти страницу не перерисовывает
+  const m = e.target.closest('[data-m]'), a = e.target.closest('[data-a]');
+  if (m) { menuOpen = !menuOpen; last = ''; call('/state'); return; }
+  if (menuOpen) { menuOpen = false; last = ''; }
+  if (a) call('/a?' + a.dataset.a); else call('/state');
+});
+setInterval(() => call('/state'), 500);
+call('/state');
+</script></body></html>
+'''.replace('__RUNES__', RUNES)
+
+# Официальные значки классов не хранятся в программе: окно загружает их с Wowhead, запасной адрес у Blizzard.
+# Если значок не загрузился, на его месте остаётся текстовая плашка.
+ICON_URLS = ('https://wow.zamimg.com/images/wow/icons/large/classicon_%s.jpg',      # Wowhead
+             'https://render.worldofwarcraft.com/us/icons/56/classicon_%s.jpg')  # сервер Blizzard, запасной
+CLASS_ICON = {'dk': 'deathknight', 'dh': 'demonhunter', 'dru': 'druid', 'evo': 'evoker', 'hun': 'hunter', 'mag': 'mage', 'mnk': 'monk',
+              'pal': 'paladin', 'pri': 'priest', 'rog': 'rogue', 'sha': 'shaman', 'wlk': 'warlock', 'war': 'warrior'}
+FONTS = ('Jost', 'Nunito', 'Comfortaa', 'Philosopher', 'Cormorant Garamond', 'Tenor Sans',
+         'Poiret One', 'Montserrat Alternates', 'Raleway', 'Manrope', 'Rubik', 'Marmelad', 'Forum', 'El Messiri', 'Alegreya Sans', 'Golos Text', 'Onest', 'Lora')
+THEME = {'bg': '#9C86C9', 'btn': '#2A1840', 'font': 'El Messiri'}
+HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
+STATIC_KEYS = ('d_group', 'combat_title', 'combat_note', 'd_hits', 'd_nohits', 'th_bg', 'th_btn', 'th_font', 'th_reset', 'm_dir', 'm_file', 'first', 'feed_title', 'feed_empty', 'tip_title', 'key_score', 'btn_feed', 'btn_back')
+
+
+class Controller:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.cfg = load_cfg()
+        self.dir = self.cfg.get('dir') or (find_log_dirs() or [None])[0]
+        self.engine = Engine(self.cfg.get('kickable', ()), self._known())
+        self.tail = None
+        self.replay = False
+        self.sel_player = None
+        self.sel_pull = None      # None = следить за последним
+        self.show_feed = False
+        self.dialog = None        # 'dir' или 'file': окно выбора открывает главный поток
+        self.err = None
+        self.bags = {}
+        self.last_data = time.time()
+        self.last_scan = self.last_bags = 0
+        self.last_seen = None     # когда страница последний раз спрашивала состояние
+        self.key_seq = 0
+        self.set_lang(self.cfg.get('lang') or system_lang())
+        self.open_live()
+
+    def _known(self):
+        """Способности, которые игроки уже нажимали в прошлых сессиях: считаем их готовыми."""
+        return {g: {sid: -1e9 for sid in ids} for g, ids in self.cfg.get('known', {}).items()}
+
+    def set_lang(self, code):
+        global LANG
+        LANG = code if code in LANGS else 'en'
+        self.cfg['lang'] = LANG
+
+    def open_live(self):
+        self.replay = False
+        path = newest_log(self.dir) if self.dir else None
+        self.tail = Tail(path, False, resume_offset(path)) if path else None
+        self.addon = install_addon(self.dir)
+
+    def use_dir(self, d):
+        self.dir = self.cfg['dir'] = d
+        self.engine = Engine(self.engine.kickable, self._known())
+        self.sel_pull = None
+        self.open_live()
+
+    def use_file(self, f):
+        self.engine = Engine(self.engine.kickable, self._known())
+        self.sel_pull = None
+        self.tail, self.replay = Tail(f, True), True
+
+    def save(self):
+        self.cfg['kickable'] = sorted(self.engine.kickable)
+        self.cfg['known'] = {g: sorted(v) for g, v in self.engine.known.items()}
+        save_cfg(self.cfg)
+
+    def tick(self):
+        now = time.time()
+        with self.lock:
+            try:
+                if not self.replay and self.dir and now - self.last_scan > 3:
+                    self.last_scan = now
+                    path = newest_log(self.dir)
+                    if path and (self.tail is None or path != self.tail.path):
+                        self.tail = Tail(path, self.tail is not None)
+                if self.dir and now - self.last_bags > 5:
+                    self.last_bags = now
+                    self.bags = read_bags(self.dir)
+                lines = self.tail.read() if self.tail else []
+                if lines:
+                    self.last_data = now
+                    feed = self.engine.feed
+                    for ln in lines:
+                        feed(ln)
+                elif now - self.last_data > 12:
+                    self.engine.idle()
+                if self.engine.key_seq != self.key_seq:      # новый ключ или перезапуск: показываем последний пулл
+                    self.key_seq, self.sel_pull, self.show_feed = self.engine.key_seq, None, False
+                self.err = None
+            except Exception as e:  # окно должно жить, даже если строка лога неожиданная
+                self.err = tr('read_err', e)
+
+    def action(self, q):
+        do = q.get('do', [''])[0]
+        with self.lock:
+            n = len(self.engine.pulls)
+            if do == 'prev' and n:
+                self.sel_pull = max(0, (n - 1 if self.sel_pull is None else self.sel_pull) - 1)
+            elif do == 'next' and self.sel_pull is not None:
+                self.sel_pull += 1
+                if self.sel_pull >= n - 1:
+                    self.sel_pull = None
+            elif do == 'pick':
+                self.sel_player = q.get('g', [''])[0]
+            elif do == 'feed':
+                self.show_feed = not self.show_feed
+            elif do == 'lang':
+                self.set_lang(q.get('v', ['en'])[0])
+            elif do == 'theme':
+                th = dict(THEME, **self.cfg.get('theme', {}))
+                for k in ('bg', 'btn'):
+                    v = q.get(k, [''])[0]
+                    if HEX.match(v):
+                        th[k] = v
+                if q.get('font', [''])[0] in FONTS:
+                    th['font'] = q['font'][0]
+                self.cfg['theme'] = th
+                save_cfg(self.cfg)
+            elif do == 'theme_reset':
+                self.cfg['theme'] = dict(THEME)
+                save_cfg(self.cfg)
+            elif do in ('dir', 'file'):
+                self.dialog = do
+
+    def status(self):
+        e = self.engine
+        if self.err:
+            return self.err, False
+        if self.tail is None:
+            return tr('no_log'), False
+        s = []
+        if e.key:
+            k = e.key
+            s.append('%s +%s' % (k['name'], k['level']))
+            s.append(clock((k['t1'] or e.last_t) - k['t0']) + (' · ' + tr('done') if k['t1'] else ''))
+        if self.replay and self.tail.progress() < 1:
+            s.append(tr('parsing', round(self.tail.progress() * 100)))
+        if e.cur is not None:
+            s.append(tr('fighting', len(e.pulls) + 1, clock(e.cur.last - e.cur.t0)))
+        elif not e.pulls and not e.key:
+            s.append(tr('waiting'))
+        return ' · '.join(s), e.cur is not None
+
+    def gear_rows(self, pl):
+        prep, rows = pl.prep, []
+        if prep:
+            if prep['ench']:
+                rows.append(('minus', tr('gear_ench', ', '.join(tr('slot_%d' % i) for i in prep['ench']))))
+            if prep['gems']:
+                rows.append(('minus', tr('gear_gem', ', '.join(tr('slot_%d' % i) for i in prep['gems']))))
+            if not rows:
+                rows.append(('plus', tr('gear_ok')))
+        mine = self.bags.get(pl.name.lower().replace(' ', ''))
+        worn = [x for x in mine or () if x[0] == 'E' and x[1] == 'INVTYPE_TRINKET']
+        spare = [x for x in mine or () if x[0] == 'B' and x[1] == 'INVTYPE_TRINKET']
+        if worn:
+            rows.append(('', tr('gear_trinkets', ' · '.join('%s (%d)' % (x[4] or '#%d' % x[2], x[3]) for x in worn))))
+        elif prep and prep['trinkets']:
+            rows.append(('', tr('gear_trinkets', ' · '.join('#%d (%d)' % x for x in prep['trinkets']))))
+        if spare:
+            low = min((x[3] for x in worn), default=0)
+            better = [x for x in spare if x[3] > low]
+            if better:
+                rows.append(('minus', tr('bag_better', ' · '.join('%s (%d)' % (x[4] or '#%d' % x[2], x[3]) for x in better))))
+            rest = [x for x in spare if x not in better]
+            if rest:
+                rows.append(('muted', tr('bag_trinkets', ' · '.join('%s (%d)' % (x[4] or '#%d' % x[2], x[3]) for x in rest))))
+        elif pl.guid == self.engine.me and mine is None:
+            rows.append(('muted', tr('bag_none')))
+        if not rows:
+            rows.append(('muted', tr('gear_none')))
+        return rows
+
+    def state(self):
+        with self.lock:
+            self.last_seen = time.time()
+            e = self.engine
+            st, fighting = self.status()
+            out = {'theme': dict(THEME, **self.cfg.get('theme', {})), 'fonts': FONTS, 'lang': LANG, 'langs': list(zip(LANGS, LANG_NAMES)), 't': {k: tr(k) for k in STATIC_KEYS},
+                   'status': st, 'fighting': fighting, 'show_feed': self.show_feed, 'pull': None, 'roster': []}
+            if fighting:
+                # Безопасный режим: пока идёт бой, окно получает только статус и таймер.
+                # Баллы, разбор и живой лог обновляются после окончания пулла.
+                out['combat'] = True
+                return out
+            if not e.pulls:
+                return out
+            i = len(e.pulls) - 1 if self.sel_pull is None else min(self.sel_pull, len(e.pulls) - 1)
+            p = e.pulls[i]
+            order = {T: 0, H: 1}
+            roster = sorted(p.res, key=lambda g: (order.get(e.players[g].role, 2), e.players[g].short))
+            if self.sel_player not in p.res:
+                self.sel_player = e.me if e.me in p.res else (roster[0] if roster else None)
+            for g in roster:
+                pl = e.players[g]
+                out['roster'].append({'g': g, 'name': pl.short, 'abbr': cls_abbr(pl.cls), 'icons': [u % CLASS_ICON[pl.cls] for u in ICON_URLS] if pl.cls in CLASS_ICON else [], 'bg': CLASSES[pl.cls][2], 'fg': CLASSES[pl.cls][3],
+                                      'pts': p.res[g]['pts'], 'sel': g == self.sel_player})
+            r = p.res.get(self.sel_player)
+            if r is None:
+                return out
+            pl = e.players[self.sel_player]
+            neg = [x for x in r['lines'] if x[0] < 0]
+            pos = [x for x in reversed(r['lines']) if x[0] > 0]
+            score, _total = e.key_score(self.sel_player)
+            out['pull'] = {
+                'header': tr('header', pl.short, p.n, len(e.pulls), clock(p.dur)), 'name': str(p.name), 'pts': r['pts'],
+                'quick': [(str(a), str(b)) for a, b in r['quick']],
+                'lost': {'title': tr('lost', -sum(x[0] for x in neg)), 'cls': 'minus', 'items': [(str(x[1]), x[0]) for x in neg]},
+                'earned': {'title': tr('earned', sum(x[0] for x in pos)), 'cls': 'plus', 'items': [(str(x[1]), x[0]) for x in pos]},
+                'tip': str(r['tip']), 'feed': [(clock(t), str(txt), pts) for t, pts, txt in r['feed'][-40:]],
+                'gear_title': tr('gear') + (' · ' + tr('gear_ilvl', pl.prep['ilvl']) if pl.prep else ''), 'gear': self.gear_rows(pl),
+                'deaths_title': tr('deaths'),
+                'wipe': tr('wipe', e.players[p.deaths[0]['g']].short, clock(p.deaths[0]['t'] - p.t0)) if p.wipe and p.deaths else '',
+                'deaths': [{'id': '%d-%d' % (p.n, k), 'title': '%s · %s' % (clock(d['t'] - p.t0), e.players[d['g']].short),
+                            'cause': tr('d_cause', '; '.join(str(c) for c in d['causes'])) if d['causes'] else '',
+                            'resp': tr('d_resp', ', '.join(d['resp'])) if d['resp'] else '',
+                            'hits': [(clock(h[0] - p.t0), '%s · %s' % (h[1], h[2] if h[2] is not None else tr('melee')), short(h[3])) for h in d['hits']],
+                            'group': [(e.players[x].short, ', '.join('%s %s' % (nm, clock(tt - p.t0)) for tt, nm in casts) or tr('d_nothing'), bool(casts))
+                                      for x, casts in sorted(d['group'].items(), key=lambda kv: (kv[0] != d['g'], e.players[kv[0]].short))]}
+                           for k, d in enumerate(p.deaths)],
+                'score': score or 0, 'score_text': '—' if score is None else tr('of100', score),
+            }
+            return out
+
+
+def make_handler(ctl):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path)
+            if u.path == '/':
+                body, kind = PAGE.encode('utf-8'), 'text/html; charset=utf-8'
+            elif u.path in ('/state', '/a'):
+                if u.path == '/a':
+                    ctl.action(urllib.parse.parse_qs(u.query))
+                body, kind = json.dumps(ctl.state(), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8'
+            elif u.path == '/favicon.ico':
+                self.send_response(204)
+                self.end_headers()
+                return
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', kind)
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+    return Handler
+
+
+def open_window(url):
+    """Открывает страницу отдельным окном без вкладок и закрепляет его поверх остальных (Windows)."""
+    exe = None
+    for root in (os.environ.get('ProgramFiles(x86)'), os.environ.get('ProgramFiles'), os.environ.get('LocalAppData')):
+        for rel in ('Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe'):
+            path = os.path.join(root or '', rel)
+            if root and os.path.exists(path):
+                exe = exe or path
+    if not exe:
+        webbrowser.open(url)
+        return
+    profile = os.path.join(os.path.expanduser('~'), '.mplus_coach_window')
+    subprocess.Popen([exe, '--app=' + url, '--window-size=400,920', '--window-position=40,80', '--user-data-dir=' + profile, '--no-first-run'])
+
+    def topmost():
+        import ctypes
+        from ctypes import wintypes
+        user = ctypes.windll.user32
+        found = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def each(hwnd, _):
+            buf = ctypes.create_unicode_buffer(64)
+            user.GetWindowTextW(hwnd, buf, 64)
+            if buf.value.startswith('M+ Coach') and user.IsWindowVisible(hwnd):
+                found.append(hwnd)
+            return True
+        for _ in range(60):
+            user.EnumWindows(each, 0)
+            if found:
+                user.SetWindowPos(found[0], -1, 0, 0, 0, 0, 0x0003)   # HWND_TOPMOST, без смены места и размера
+                return
+            time.sleep(0.25)
+    if os.name == 'nt':
+        threading.Thread(target=topmost, daemon=True).start()
+
+
+def run(open_ui=True, port=0):
+    ctl = Controller()
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), make_handler(ctl))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = 'http://127.0.0.1:%d/' % server.server_address[1]
+    print('M+ Coach:', url)
+    if open_ui:
+        open_window(url)
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+    except Exception:
+        root = filedialog = None
+    try:
+        while True:
+            ctl.tick()
+            if ctl.dialog and root is not None:
+                kind, ctl.dialog = ctl.dialog, None
+                root.attributes('-topmost', True)
+                if kind == 'dir':
+                    d = filedialog.askdirectory(title=tr('dlg_dir'), parent=root)
+                    if d:
+                        with ctl.lock:
+                            ctl.use_dir(d)
+                else:
+                    f = filedialog.askopenfilename(title=tr('dlg_file'), initialdir=ctl.dir or '', filetypes=[('WoWCombatLog', '*.txt')], parent=root)
+                    if f:
+                        with ctl.lock:
+                            ctl.use_file(f)
+            if root is not None:
+                root.update()
+            if open_ui and ctl.last_seen and time.time() - ctl.last_seen > 15:
+                break   # окно закрыли: страница перестала спрашивать состояние
+            time.sleep(0.15 if ctl.replay and ctl.tail and ctl.tail.progress() < 1 else 0.4)
+    except KeyboardInterrupt:
+        pass
+    ctl.save()
+
+
+def check(path, lang='ru'):
+    global LANG
+    LANG = lang if lang in LANGS else 'ru'
+    e = Engine()
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        for ln in fh:
+            e.feed(ln)
+    e.idle()
+    print('строк %d, ошибок разбора %d, игроков %d, пуллов %d' % (e.lines, e.errors, len(e.players), len(e.pulls)))
+    if e.key:
+        print('ключ: %s +%s' % (e.key['name'], e.key['level']))
+    for p in e.pulls:
+        print('\nПулл %d · %s · %s' % (p.n, p.name, clock(p.dur)))
+        for g, r in p.res.items():
+            pl = e.players[g]
+            print('  %-14s %-18s %+3d  %s' % (pl.short, spec_name(pl) or '?', r['pts'], '; '.join('%+d %s' % (x[0], x[1]) for x in r['lines'])))
+    for g, pl in e.players.items():
+        if pl.prep:
+            print('экипировка %-12s ilvl %d, без зачарования %s, пустые гнёзда %s, аксессуары %s' % (pl.short, pl.prep['ilvl'], [tr('slot_%d' % i) for i in pl.prep['ench']], [tr('slot_%d' % i) for i in pl.prep['gems']], pl.prep['trinkets']))
+        s, tot = e.key_score(g)
+        print('итог %-14s оценка %s сумма %+d' % (pl.short, s, tot))
+    return e
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) > 1 and args[0] == '--check':
+        check(args[1], args[2] if len(args) > 2 else 'ru')
+        return
+    run(open_ui='--no-window' not in args, port=int(args[args.index('--port') + 1]) if '--port' in args else 0)
+
+
+if __name__ == '__main__':
+    main()

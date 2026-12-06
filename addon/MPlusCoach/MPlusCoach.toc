@@ -1,0 +1,6 @@
+## Interface: 120000, 120001, 120005, 120007, 120100, 120105
+## Title: M+ Coach
+## Notes: Combat logging in dungeons and gear export for the M+ Coach desktop app
+## Version: 1
+## SavedVariables: MPlusCoachDB
+MPlusCoach.lua
