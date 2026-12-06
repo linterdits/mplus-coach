@@ -1409,6 +1409,7 @@ class ItemNames:
 
     def __init__(self, cfg):
         self.cfg, self.queue, self.busy = cfg, [], False
+        self.failed = set()   # не удалось загрузить в этом запуске: не спрашиваем снова до перезапуска
 
     def _store(self):
         return self.cfg.setdefault('item_names', {}).setdefault(str(WH_LOCALE.get(LANG, 0)), {})
@@ -1420,7 +1421,7 @@ class ItemNames:
         return n or None
 
     def want(self, iid):
-        if str(iid) in self._store() or iid in self.queue:
+        if str(iid) in self._store() or iid in self.queue or iid in self.failed:
             return
         self.queue.append(iid)
         if not self.busy:
@@ -1441,6 +1442,8 @@ class ItemNames:
                     name = ''
                 if name:
                     self._store()[str(iid)] = name
+                else:
+                    self.failed.add(iid)
         finally:
             self.busy = False
 
@@ -1746,10 +1749,21 @@ def wcl_predict(calib, spec, dps):
 # ---------- окно ----------
 # Окно — это страница по утверждённому макету. Программа отдаёт её с локального адреса
 # и открывает в отдельном окне без вкладок (Microsoft Edge в режиме приложения), поверх игры.
-RUNES = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22480%22 viewBox=%220 0 400 480%22 fill=%22none%22 stroke=%22%23E8EEFF%22 stroke-opacity=%220.085%22 stroke-width=%221.3%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M0 120C60 120 92 62 150 70S232 172 292 150S360 120 400 120%22/%3E%3Cpath d=%22M262 0C262 52 198 92 210 152S302 252 250 322S262 432 262 480%22/%3E%3Cpath d=%22M150 70C150 40 180 22 202 34a12 12 0 1 1-15 12%22/%3E%3Cpath d=%22M250 322C218 340 188 374 196 412a14 14 0 1 0 19-12%22/%3E%3Cpath d=%22M210 152C180 170 150 190 140 214%22/%3E%3Cpath d=%22M292 150C320 176 338 226 334 268%22/%3E%3Cpath d=%22M156.0 269.4A46 46 0 1 1 114.4 210.1A35.9 35.9 0 0 0 156.0 269.4z%22/%3E%3Cpath d=%22M307.0 289.9A27 27 0 1 1 328.2 326.7A21.1 21.1 0 0 0 307.0 289.9z%22/%3E%3Cpath d=%22M58.1 416.7A15 15 0 1 1 80.3 408.6A11.7 11.7 0 0 0 58.1 416.7z%22/%3E%3Cpath d=%22M352.9 41.0A13 13 0 1 1 333.6 48.0A10.1 10.1 0 0 0 352.9 41.0z%22/%3E%3Cpath d=%22M198.8 244.6A9 9 0 1 1 203.6 231.2A7.0 7.0 0 0 0 198.8 244.6z%22/%3E%3Cpath d=%22M106.4 319.8A64 64 0 0 1 59.6 219.3%22/%3E%3Cpath d=%22M74.0 321.8A76 76 0 0 1 37.2 242.8%22/%3E%3Cpath d=%22M353.0 263.6A42 42 0 0 1 364.2 327.0%22/%3E%3Cpath d=%22M378.8 273.0A54 54 0 0 1 382.7 318.5%22/%3E%3Cpath d=%22M66 389C60 350 80 318 100 302%22/%3E%3Cpath d=%22M346 65C350 84 372 100 400 104%22/%3E%3Cpath d=%22M0 104C10 106 20 112 26 120%22/%3E%3Cpath d=%22M52.0 55.0v10.0M47.0 60.0h10.0%22/%3E%3Cpath d=%22M300.0 416.0v8.0M296.0 420.0h8.0%22/%3E%3Cpath d=%22M168.0 326.5v7.0M164.5 330.0h7.0%22/%3E%3Cpath d=%22M376.0 205.0v6.0M373.0 208.0h6.0%22/%3E%3Ccircle cx=%2266.7%22 cy=%22210.7%22 r=%221.4%22/%3E%3Ccircle cx=%2278.1%22 cy=%22201.7%22 r=%221.9%22/%3E%3Ccircle cx=%2292.2%22 cy=%22195.1%22 r=%222.4%22/%3E%3Ccircle cx=%22108.7%22 cy=%22192.1%22 r=%222.9%22/%3E%3Ccircle cx=%22357.9%22 cy=%22333.1%22 r=%222.6%22/%3E%3Ccircle cx=%22349.1%22 cy=%22338.4%22 r=%222.1%22/%3E%3Ccircle cx=%22339.3%22 cy=%22341.4%22 r=%221.6%22/%3E%3Ccircle cx=%22329.8%22 cy=%22341.9%22 r=%221.2%22/%3E%3Ccircle cx=%22232.0%22 cy=%22418.0%22 r=%221.6%22/%3E%3Ccircle cx=%22120.0%22 cy=%22150.0%22 r=%221.5%22/%3E%3Ccircle cx=%2230.0%22 cy=%22300.0%22 r=%221.3%22/%3E%3Ccircle cx=%22372.0%22 cy=%22372.0%22 r=%221.5%22/%3E%3Ccircle cx=%22214.0%22 cy=%2296.0%22 r=%221.3%22/%3E%3C/svg%3E"
+RUNES = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22480%22 viewBox=%220 0 400 480%22 fill=%22none%22 stroke=%22%23E8EEFF%22 stroke-opacity=%220.16%22 stroke-width=%221.3%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M0 120C60 120 92 62 150 70S232 172 292 150S360 120 400 120%22/%3E%3Cpath d=%22M262 0C262 52 198 92 210 152S302 252 250 322S262 432 262 480%22/%3E%3Cpath d=%22M150 70C150 40 180 22 202 34a12 12 0 1 1-15 12%22/%3E%3Cpath d=%22M250 322C218 340 188 374 196 412a14 14 0 1 0 19-12%22/%3E%3Cpath d=%22M210 152C180 170 150 190 140 214%22/%3E%3Cpath d=%22M292 150C320 176 338 226 334 268%22/%3E%3Cpath d=%22M156.0 269.4A46 46 0 1 1 114.4 210.1A35.9 35.9 0 0 0 156.0 269.4z%22/%3E%3Cpath d=%22M307.0 289.9A27 27 0 1 1 328.2 326.7A21.1 21.1 0 0 0 307.0 289.9z%22/%3E%3Cpath d=%22M58.1 416.7A15 15 0 1 1 80.3 408.6A11.7 11.7 0 0 0 58.1 416.7z%22/%3E%3Cpath d=%22M352.9 41.0A13 13 0 1 1 333.6 48.0A10.1 10.1 0 0 0 352.9 41.0z%22/%3E%3Cpath d=%22M198.8 244.6A9 9 0 1 1 203.6 231.2A7.0 7.0 0 0 0 198.8 244.6z%22/%3E%3Cpath d=%22M106.4 319.8A64 64 0 0 1 59.6 219.3%22/%3E%3Cpath d=%22M74.0 321.8A76 76 0 0 1 37.2 242.8%22/%3E%3Cpath d=%22M353.0 263.6A42 42 0 0 1 364.2 327.0%22/%3E%3Cpath d=%22M378.8 273.0A54 54 0 0 1 382.7 318.5%22/%3E%3Cpath d=%22M66 389C60 350 80 318 100 302%22/%3E%3Cpath d=%22M346 65C350 84 372 100 400 104%22/%3E%3Cpath d=%22M0 104C10 106 20 112 26 120%22/%3E%3Cpath d=%22M52.0 55.0v10.0M47.0 60.0h10.0%22/%3E%3Cpath d=%22M300.0 416.0v8.0M296.0 420.0h8.0%22/%3E%3Cpath d=%22M168.0 326.5v7.0M164.5 330.0h7.0%22/%3E%3Cpath d=%22M376.0 205.0v6.0M373.0 208.0h6.0%22/%3E%3Ccircle cx=%2266.7%22 cy=%22210.7%22 r=%221.4%22/%3E%3Ccircle cx=%2278.1%22 cy=%22201.7%22 r=%221.9%22/%3E%3Ccircle cx=%2292.2%22 cy=%22195.1%22 r=%222.4%22/%3E%3Ccircle cx=%22108.7%22 cy=%22192.1%22 r=%222.9%22/%3E%3Ccircle cx=%22357.9%22 cy=%22333.1%22 r=%222.6%22/%3E%3Ccircle cx=%22349.1%22 cy=%22338.4%22 r=%222.1%22/%3E%3Ccircle cx=%22339.3%22 cy=%22341.4%22 r=%221.6%22/%3E%3Ccircle cx=%22329.8%22 cy=%22341.9%22 r=%221.2%22/%3E%3Ccircle cx=%22232.0%22 cy=%22418.0%22 r=%221.6%22/%3E%3Ccircle cx=%22120.0%22 cy=%22150.0%22 r=%221.5%22/%3E%3Ccircle cx=%2230.0%22 cy=%22300.0%22 r=%221.3%22/%3E%3Ccircle cx=%22372.0%22 cy=%22372.0%22 r=%221.5%22/%3E%3Ccircle cx=%22214.0%22 cy=%2296.0%22 r=%221.3%22/%3E%3C/svg%3E"
 PAGE = r'''<!doctype html>
 <html><head><meta charset="utf-8"><title>M+ Coach</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 400;  src: url(/font/el-messiri-cyrillic-400-normal.woff2) format('woff2');  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 400;  src: url(/font/el-messiri-latin-ext-400-normal.woff2) format('woff2');  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 400;  src: url(/font/el-messiri-latin-400-normal.woff2) format('woff2');  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 600;  src: url(/font/el-messiri-cyrillic-600-normal.woff2) format('woff2');  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 600;  src: url(/font/el-messiri-latin-ext-600-normal.woff2) format('woff2');  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 600;  src: url(/font/el-messiri-latin-600-normal.woff2) format('woff2');  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 700;  src: url(/font/el-messiri-cyrillic-700-normal.woff2) format('woff2');  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 700;  src: url(/font/el-messiri-latin-ext-700-normal.woff2) format('woff2');  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+@font-face {  font-family: 'El Messiri';  font-style: normal;  font-display: swap;  font-weight: 700;  src: url(/font/el-messiri-latin-700-normal.woff2) format('woff2');  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Comfortaa:wght@400;600;700&family=Philosopher:wght@400;700&family=Cormorant+Garamond:wght@500;600;700&family=Tenor+Sans&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat+Alternates:wght@400;600;700&family=Raleway:wght@400;600;700&family=Manrope:wght@400;600;700&family=Rubik:wght@400;600;700&family=Golos+Text:wght@400;600;700&family=Onest:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poiret+One&family=Marmelad&family=Forum&family=El+Messiri:wght@400;600;700&family=Alegreya+Sans:wght@400;700&family=Lora:wght@400;600;700&display=swap">
@@ -1757,7 +1771,7 @@ PAGE = r'''<!doctype html>
 html,body{margin:0;min-height:100%}
 html{background:#2A1E44}
 body{font-family:var(--font),'Segoe UI',system-ui,sans-serif;color:#F4F0FB;font-variant-numeric:tabular-nums;min-height:100vh;user-select:none;
-background:url("__RUNES__") 0 0/400px 480px,linear-gradient(180deg,rgb(var(--top)) 0%,rgb(var(--mid)) 42%,rgb(var(--bot)) 100%);background-attachment:fixed,fixed}
+background:url("__RUNES__") 0 0/400px 480px,linear-gradient(180deg,rgb(var(--top)) 0%,rgb(var(--mid)) 42%,rgb(var(--bot)) 100%);background-attachment:scroll,fixed}
 :root{--top:217,209,235;--mid:156,134,201;--bot:48,37,67;--panel:40,30,60;--btn:42,24,64;--btn-text:#F4F0FB;--btn-plus:#B8E3F2;--btn-minus:#F2A0B7;--head:#2A2238;--head-muted:#4A4160;--big-plus:#1F5B7A;--big-minus:#9A2F52;--accent:#D8C2F5;--font:'El Messiri'}
 .wrap{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;min-height:100vh;box-sizing:border-box}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;color:var(--head)}
@@ -2508,6 +2522,14 @@ class Controller:
             out['note'] = tr('wcl_fc_wcl' if src == 'wcl' else 'wcl_fc_own') + (' · ' + out['note'] if out['note'] else '')
         if w.code:
             out['links'] = [(tr('wcl_open'), 'https://www.warcraftlogs.com/reports/%s' % w.code), (tr('wa_open'), 'https://wowanalyzer.com/report/%s' % w.code)]
+        else:
+            # отчёта ещё нет: ведём на страницу персонажа, там видны все его загруженные ключи
+            name, _, realm = pl.name.partition('-')
+            region = self.cfg.get('wcl_region', 'eu')
+            slug = server_slug(re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', realm)) if realm else ''
+            if name and slug:
+                out['links'] = [(tr('wcl_open'), 'https://www.warcraftlogs.com/character/%s/%s/%s' % (region, slug, name.lower())),
+                                (tr('wa_open'), 'https://wowanalyzer.com/character/%s/%s/%s' % (region.upper(), slug, name))]
         return out
 
     def state(self):
@@ -2718,6 +2740,12 @@ def make_handler(ctl):
                     self.send_error(404)
                     return
                 body, kind = open(path, 'rb').read(), 'image/jpeg'
+            elif re.match(r'^/font/[a-z0-9-]+\.woff2$', u.path):
+                path = os.path.join(HERE, 'data', 'fonts', u.path[6:])
+                if not os.path.exists(path):
+                    self.send_error(404)
+                    return
+                body, kind = open(path, 'rb').read(), 'font/woff2'
             elif u.path == '/favicon.ico':
                 self.send_response(204)
                 self.end_headers()

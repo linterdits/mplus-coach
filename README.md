@@ -235,6 +235,7 @@ GitHub builds `MPlusCoach.exe` and publishes `MPlusCoach-windows.zip` on the Rel
 - Dungeon maps and mob data come from [Mythic Dungeon Tools](https://github.com/Nnoggie/MythicDungeonTools) by Nnoggie (GPL-2.0). They're kept separately in `data/mdt` together with the MDT license.
 - Percentile thresholds and parses are fetched from the [Warcraft Logs](https://www.warcraftlogs.com) API while the program runs and aren't stored in the project.
 - Popular items, enchants and gems per spec come from [Archon](https://www.archon.gg). Item names load from Wowhead while the program runs.
+- The El Messiri font is bundled in `data/fonts` (SIL Open Font License 1.1, text in `data/fonts/OFL.txt`), so it works offline.
 - Class icons load from Wowhead and Blizzard servers when shown and aren't stored in the project.
 - World of Warcraft and related names belong to Blizzard Entertainment. This project isn't affiliated with Blizzard.
 

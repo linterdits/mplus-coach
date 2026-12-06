@@ -235,6 +235,7 @@ GitHub сам соберёт `MPlusCoach.exe` и выложит `MPlusCoach-wind
 - Карты подземелий и данные о мобах взяты из [Mythic Dungeon Tools](https://github.com/Nnoggie/MythicDungeonTools) (автор Nnoggie, GPL-2.0). Они лежат отдельно в папке `data/mdt` вместе с лицензией MDT.
 - Пороги перцентилей и логи берутся из API [Warcraft Logs](https://www.warcraftlogs.com) в момент работы программы и не хранятся в проекте.
 - Популярные вещи, зачарования и камни по спекам взяты с [Archon](https://www.archon.gg). Названия вещей загружаются с Wowhead в момент работы программы.
+- Шрифт El Messiri лежит в `data/fonts` (лицензия SIL Open Font License 1.1, текст в `data/fonts/OFL.txt`), поэтому он работает и без интернета.
 - Значки классов загружаются с Wowhead и серверов Blizzard в момент показа и не хранятся в проекте.
 - World of Warcraft и связанные с ней названия принадлежат Blizzard Entertainment. Проект не связан с Blizzard.
 
