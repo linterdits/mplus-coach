@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""M+ Coach v0.22 — живой разбор пуллов по файлу WoWCombatLog.
+"""M+ Coach v0.24 — живой разбор пуллов по файлу WoWCombatLog.
 
 Запуск:  python mplus_coach.py            окно поверх игры, читает свежий лог
          python mplus_coach.py --no-window --port 8765   только локальная страница, без окна
@@ -106,6 +106,15 @@ DANGER = {k: set() for k in ('kick', 'dispel', 'purge', 'avoid', 'cc')}
 for _kinds in DANGER_SRC.values():
     for _k, _ids in _kinds.items():
         DANGER[_k].update(str(x) for x in _ids)
+# Данные подземелий из Mythic Dungeon Tools (GPL-2.0) лежат отдельно в data/mdt: мобы, координаты, вклад в процент,
+# прерываемые способности и карты. Программа только читает эти файлы.
+HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    with open(os.path.join(HERE, 'data', 'mdt', 'season2.json'), encoding='utf-8') as _fh:
+        MDT = json.load(_fh)['dungeons']
+except (OSError, ValueError, KeyError):
+    MDT = {}
+MDT_KICKS = {str(k) for _d in MDT.values() for _m in _d['mobs'] for k in _m['kick']}
 DMG = {'SWING_DAMAGE', 'SPELL_DAMAGE', 'SPELL_PERIODIC_DAMAGE', 'RANGE_DAMAGE', 'ENVIRONMENTAL_DAMAGE',
        'SPELL_BUILDING_DAMAGE', 'DAMAGE_SHIELD', 'DAMAGE_SPLIT'}
 # Экипировка из COMBATANT_INFO: (предмет, уровень, (зачарования), (бонусы), (камни)), слоты идут по порядку инвентаря.
@@ -291,6 +300,8 @@ STR = {
     'c_heal': ('не було лікування %d с', 'no healing received for %d s', '%d s lang keine Heilung erhalten', 'nessuna cura ricevuta per %d s', 'aucun soin reçu pendant %d s', '%d 秒没有受到治疗', 'не было лечения %d с'),
     'c_burst': ('велика шкода за короткий час: %s за %d с', 'heavy damage in a short time: %s in %d s', 'hoher Schaden in kurzer Zeit: %s in %d s', 'danno elevato in poco tempo: %s in %d s', 'gros dégâts en peu de temps : %s en %d s', '短时间内承受大量伤害：%s（%d 秒内）', 'большой урон за короткое время: %s за %d с'),
     'wcl_title': ('Лог Warcraft Logs', 'Warcraft Logs parse', 'Warcraft-Logs-Parse', 'Parse di Warcraft Logs', 'Parse Warcraft Logs', 'Warcraft Logs 评分', 'Лог Warcraft Logs'),
+    'wcl_fc_wcl': ('прогноз за рейтингами Warcraft Logs', 'forecast from Warcraft Logs rankings', 'Prognose aus Warcraft-Logs-Ranglisten', 'previsione dalle classifiche di Warcraft Logs', 'prévision d’après les classements Warcraft Logs', '根据 Warcraft Logs 排名预测', 'прогноз по рейтингам Warcraft Logs'),
+    'wcl_fc_own': ('прогноз за твоїми минулими ключами', 'forecast from your previous keys', 'Prognose aus deinen früheren Schlüsseln', 'previsione dalle tue chiavi precedenti', 'prévision d’après tes clés précédentes', '根据你之前的钥石预测', 'прогноз по твоим прошлым ключам'),
     'wcl_forecast': ('прогноз %d', 'forecast %d', 'Prognose %d', 'previsione %d', 'prévision %d', '预测 %d', 'прогноз %d'),
     'wcl_wait': ('з’явиться після завантаження звіту', 'appears after the report is uploaded', 'erscheint nach dem Hochladen des Berichts', 'appare dopo il caricamento del report', 'apparaît après l’envoi du rapport', '上传报告后显示', 'появится после загрузки отчёта'),
     'wcl_setup': ('додай ключ API у меню ⋯', 'add an API key in the ⋯ menu', 'API-Schlüssel im Menü ⋯ eintragen', 'aggiungi una chiave API nel menu ⋯', 'ajoute une clé API dans le menu ⋯', '在 ⋯ 菜单中添加 API 密钥', 'добавь ключ API в меню ⋯'),
@@ -302,6 +313,8 @@ STR = {
     'wcl_secret': ('Warcraft Logs: Client Secret', 'Warcraft Logs: Client Secret', 'Warcraft Logs: Client Secret', 'Warcraft Logs: Client Secret', 'Warcraft Logs : Client Secret', 'Warcraft Logs：Client Secret', 'Warcraft Logs: Client Secret'),
     'wcl_region': ('Регіон', 'Region', 'Region', 'Regione', 'Région', '地区', 'Регион'),
     'wcl_save': ('Зберегти ключ', 'Save key', 'Schlüssel speichern', 'Salva chiave', 'Enregistrer la clé', '保存密钥', 'Сохранить ключ'),
+    'route_title': ('Карта маршруту', 'Route map', 'Routenkarte', 'Mappa del percorso', 'Carte de l’itinéraire', '路线图', 'Карта маршрута'),
+    'route_forces': ('сили за пул %s%% · усього %s%%', 'forces this pull %s%% · total %s%%', 'Kräfte in diesem Pull %s%% · gesamt %s%%', 'forze in questo pull %s%% · totale %s%%', 'forces sur ce pull %s%% · total %s%%', '本波进度 %s%% · 总计 %s%%', 'силы за пулл %s%% · всего %s%%'),
     'read_err': ('Помилка читання: %s', 'Read error: %s', 'Lesefehler: %s', 'Errore di lettura: %s', 'Erreur de lecture : %s', '读取错误：%s', 'Ошибка чтения: %s'),
 }
 # Названия классов и спеков. Для английского, немецкого, итальянского, французского и китайского взяты по памяти
@@ -411,6 +424,7 @@ class Pull:
         self.stats = defaultdict(Stat)
         self.res = {}   # guid -> dict(pts, lo, hi, lines, quick, tip, feed)
         self.kicked = self.passed = 0
+        self.kills = []       # NPC ID убитых мобов: по ним пулл ставится на карту MDT
         self.timeline = []    # (время, игрок, способность, тип): защита, контроль, прерывания и кулдауны всей группы
         self.deaths = []      # разборы смертей: кто, когда, вероятные причины, последние удары
         self.dead = set()
@@ -434,7 +448,7 @@ class Engine:
         self.cur = None
         self.last_t = 0.0
         self.day = 0
-        self.kickable = set(kickable) | DANGER['kick']
+        self.kickable = set(kickable) | DANGER['kick'] | MDT_KICKS
         self.debuffs = defaultdict(dict)   # опасные дебаффы на игроках, которые нужно снимать
         # Одна способность в логе часто идёт под несколькими ID: каст, урон, тик, дебафф, версия для Mythic+.
         # Если враг кастует способность из базы, а урон или дебафф с тем же названием приходит под другим ID,
@@ -675,6 +689,10 @@ class Engine:
                     self._death(g, t)
             else:
                 self.casting.pop(g, None)
+                if g.startswith(('Creature-', 'Vehicle-')) and g not in self.pet_owner and self.cur is not None:
+                    parts = g.split('-')
+                    if len(parts) > 5:
+                        self.cur.kills.append(parts[5])
         elif ev == 'SPELL_SUMMON':
             if f[1].startswith('Player-'):
                 self.pet_owner[f[5]] = f[1]
@@ -706,7 +724,7 @@ class Engine:
                 self._finalize(self.cur.last)
             # Новый ключ или перезапуск того же: всё, что относится к прошлому забегу, сбрасывается.
             self.pulls = []
-            self.key = {'name': f[1], 'inst': f[2], 'level': f[4], 't0': t, 't1': None, 'ok': None}
+            self.key = {'name': f[1], 'inst': f[2], 'cm': f[3], 'level': f[4], 't0': t, 't1': None, 'ok': None}
             self.active, self.melee_total, self.casting, self.left = set(), Counter(), {}, False
             self.key_seq += 1
             self.version += 1
@@ -1129,6 +1147,10 @@ def read_bags(logs_dir):
 WCL_TOKEN = 'https://www.warcraftlogs.com/oauth/token'
 WCL_API = 'https://www.warcraftlogs.com/api/v2/client'
 Q_REPORTS = 'query($n:String,$s:String,$r:String){characterData{character(name:$n,serverSlug:$s,serverRegion:$r){recentReports(limit:5){data{code startTime endTime}}}}}'
+Q_ZONES = 'query{worldData{zones{id name encounters{id name}}}}'
+Q_CRANK = ('query($e:Int,$c:String,$s:String,$m:CharacterRankingMetricType,$b:Int,$p:Int){worldData{encounter(id:$e)'
+           '{characterRankings(className:$c,specName:$s,metric:$m,bracket:$b,page:$p)}}}')
+WCL_PCTS = (99, 95, 90, 75, 50, 25, 10)
 Q_RANKS = 'query($c:String){reportData{report(code:$c){fights{id encounterID keystoneLevel name} dps:rankings(playerMetric:dps) hps:rankings(playerMetric:hps)}}}'
 
 
@@ -1190,6 +1212,67 @@ class WCL:
             raise RuntimeError(r['errors'][0].get('message', 'GraphQL error'))
         return r['data']
 
+    def _encounter(self, english):
+        """ID подземелья в рейтингах Warcraft Logs: ищем последнюю зону Mythic+ и подземелье с тем же названием."""
+        cache = self.cfg.setdefault('wcl_enc', {})
+        if english in cache:
+            return cache[english]
+        zones = [z for z in (self._q(Q_ZONES, {}).get('worldData') or {}).get('zones') or [] if 'mythic+' in (z.get('name') or '').lower()]
+        for z in sorted(zones, key=lambda z: -z['id']):
+            for enc in z.get('encounters') or []:
+                if norm_name(enc['name']) == norm_name(english):
+                    cache[english] = enc['id']
+                    return enc['id']
+        return None
+
+    def thresholds(self, english, cls_slug, spec_slug, level, metric):
+        """Сколько урона или лечения в секунду нужно для 99, 95, 90, 75, 50, 25 и 10 перцентиля
+        в этом подземелье, на этом уровне ключа и для этого спека. Берётся из рейтингов Warcraft Logs, кэш на сутки."""
+        key = '%s|%s|%s|%s|%s' % (english, cls_slug, spec_slug, level, metric)
+        store = self.cfg.setdefault('wcl_thr', {})
+        hit = store.get(key)
+        if hit and time.time() - hit['at'] < 86400:
+            return hit['pts']
+        enc = self._encounter(english)
+        if not enc:
+            return None
+        var = {'e': enc, 'c': cls_slug, 's': spec_slug, 'm': metric, 'b': int(level)}
+
+        def page(n):
+            r = (((self._q(Q_CRANK, dict(var, p=n)).get('worldData') or {}).get('encounter') or {}).get('characterRankings')) or {}
+            return r
+        first = page(1)
+        count = first.get('count') or 0
+        if not count:
+            return None
+        pages, pts = {1: first}, []
+        for pct in WCL_PCTS:
+            rank = max(1, int(-(-(100 - pct) * count // 100)))
+            n, idx = (rank - 1) // 100 + 1, (rank - 1) % 100
+            if n not in pages:
+                pages[n] = page(n)
+            rows = pages[n].get('rankings') or []
+            if idx < len(rows) and rows[idx].get('amount'):
+                pts.append([pct, round(rows[idx]['amount'])])
+        store[key] = {'at': time.time(), 'pts': pts}
+        return pts
+
+    def prefetch(self, jobs):
+        """В начале ключа подгружает пороги перцентилей для всех спеков группы в фоновом потоке."""
+        if not self.ready() or getattr(self, '_pref_busy', False):
+            return
+        self._pref_busy = True
+
+        def work():
+            try:
+                for j in jobs:
+                    self.thresholds(*j)
+            except Exception as ex:
+                self.status = 'wcl_err:%s' % str(ex)[:80]
+            finally:
+                self._pref_busy = False
+        threading.Thread(target=work, daemon=True).start()
+
     def fetch(self, me_name, since_epoch):
         """Ищет свежий отчёт персонажа и забирает перцентили. Выполняется в фоновом потоке."""
         if self.busy or not self.ready() or not me_name:
@@ -1219,6 +1302,23 @@ class WCL:
         threading.Thread(target=work, daemon=True).start()
 
 
+def norm_name(s):
+    return re.sub(r'[^a-z0-9]', '', (s or '').lower())
+
+
+def wcl_from_thresholds(pts, rate):
+    """pts: [[перцентиль, урон в секунду], ...] из рейтингов Warcraft Logs. Интерполирует перцентиль по текущему урону."""
+    pts = sorted((a, p) for p, a in pts if a)
+    if len(pts) < 2 or rate <= 0:
+        return None
+    if rate <= pts[0][0]:
+        return max(1, round(pts[0][1] * rate / pts[0][0]))
+    for (a0, p0), (a1, p1) in zip(pts, pts[1:]):
+        if a0 <= rate <= a1:
+            return round(p0 + (p1 - p0) * (rate - a0) / max(1e-9, a1 - a0))
+    return 99 if rate < pts[-1][0] * 1.05 else 100
+
+
 def wcl_predict(calib, spec, dps):
     """Прогноз перцентиля Warcraft Logs по урону или лечению в секунду: по прошлым ключам этого спека."""
     pts = sorted((d, p) for sp, d, p in calib if sp == spec and d > 0)
@@ -1245,6 +1345,7 @@ PAGE = r'''<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poiret+One&family=Marmelad&family=Forum&family=El+Messiri:wght@400;600;700&family=Alegreya+Sans:wght@400;700&family=Lora:wght@400;600;700&display=swap">
 <style>
 html,body{margin:0;min-height:100%}
+html{background:#2A1E44}
 body{font-family:var(--font),'Segoe UI',system-ui,sans-serif;color:#F4F0FB;font-variant-numeric:tabular-nums;min-height:100vh;user-select:none;
 background:url("__RUNES__") 0 0/400px 480px,linear-gradient(180deg,rgb(var(--top)) 0%,rgb(var(--mid)) 42%,rgb(var(--bot)) 100%);background-attachment:fixed,fixed}
 :root{--top:217,209,235;--mid:156,134,201;--bot:48,37,67;--panel:40,30,60;--btn:42,24,64;--btn-text:#F4F0FB;--btn-plus:#B8E3F2;--btn-minus:#F2A0B7;--head:#2A2238;--head-muted:#4A4160;--big-plus:#1F5B7A;--big-minus:#9A2F52;--accent:#D8C2F5;--font:'El Messiri'}
@@ -1292,6 +1393,13 @@ details small{display:block}
 .lnk .dot{width:8px;height:8px;border-radius:50%;margin-right:8px;flex:none}
 .lnk{flex:1;min-height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;text-decoration:none;padding:0 10px}
 .menu input[type=text],.menu input[type=password]{font:inherit;font-size:12px;color:#F4F0FB;background:rgba(255,255,255,.1);border:0;border-radius:8px;padding:6px 8px;width:130px}
+.mapbox{position:relative;width:100%;aspect-ratio:3/2;border-radius:10px;overflow:hidden}
+.mapbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.75) brightness(.85)}
+.mapbox svg{position:absolute;inset:0;width:100%;height:100%}
+.mapbox polyline{fill:none;stroke:rgba(255,255,255,.75);stroke-width:1.5;stroke-dasharray:4 4}
+.pin{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;border:2px solid rgba(20,12,36,.9);font:700 11px/1 var(--font),sans-serif;color:#1d1530;cursor:pointer;padding:0}
+.pin.boss{border-radius:6px}.pin.pos{background:#B8E3F2}.pin.neg{background:#F2A0B7}
+.pin.sel{width:28px;height:28px;z-index:2;box-shadow:0 0 0 4px rgba(255,255,255,.45),0 0 18px 6px var(--accent)}
 .bottom{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .scoreline{display:flex;justify-content:space-between;font-size:12px;color:#D6CEE8}.scoreline b{color:#F4F0FB}
 .bar{height:6px;background:rgba(255,255,255,.14);border-radius:3px}.bar div{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.22) 0%,var(--accent) 72%,#fff 100%);transition:width .4s}
@@ -1389,9 +1497,17 @@ function render(s) {
         h += '<div class="panel"><h2 class="' + blk.cls + '">' + esc(blk.title) + '</h2>' + blk.items.map(x => '<div class="row"><span>' + esc(x[0]) + '</span><b class="' + blk.cls + '">' + sign(x[1]) + '</b></div>').join('') + '</div>';
       h += '<div class="panel"><small>' + esc(s.t.tip_title) + '</small><div class="row"><span>' + esc(p.tip) + '</span></div></div>';
     }
+    const rt = p.route;
+    if (rt && rt.pulls.length && !s.show_feed) {
+      const pts = rt.pulls.filter(q => q.placed).map(q => q.x * 3.64 + ',' + q.y * 2.43).join(' ');
+      h += '<div class="panel route"><div class="row"><span><b>' + esc(rt.title) + '</b><br><small>' + esc(rt.forces) + '</small></span></div>'
+        + '<div class="mapbox"><img src="' + rt.img + '" alt=""><svg viewBox="0 0 364 243" preserveAspectRatio="none"><polyline points="' + pts + '"/></svg>'
+        + rt.pulls.filter(q => q.placed).map(q => '<button class="pin ' + (q.pts < 0 ? 'neg' : 'pos') + (q.sel ? ' sel' : '') + (q.boss ? ' boss' : '') + '" style="left:' + q.x + '%;top:' + q.y + '%" data-a="do=pullsel&i=' + q.n + '" aria-label="' + q.n + '">' + q.n + '</button>').join('')
+        + '</div></div>';
+    }
     const w = p.wcl;
     h += '<div class="panel wcl"><div class="row"><span><b>' + esc(s.t.wcl_title) + '</b>' + (w.note ? '<br><small>' + esc(w.note) + '</small>' : '') + '</span>'
-      + (w.value !== null ? '<b class="wclv" style="color:' + wclColor(w.value) + '">' + w.value + '</b>' : '') + '</div>'
+      + (w.value !== null ? '<b class="wclv" style="color:' + wclColor(w.value) + '">' + (w.forecast ? '≈' : '') + w.value + '</b>' : '') + '</div>'
       + (w.links.length ? '<div class="links">' + w.links.map((l, i) => '<a class="glass lnk" title="' + esc(l[0]) + '" href="' + l[1] + '" target="_blank" rel="noopener"><span class="dot" style="background:' + (i ? '#FAB700' : '#BFD3E6') + '"></span>' + (i ? 'WoWAnalyzer' : 'Warcraft Logs') + '</a>').join('') + '</div>' : '') + '</div>';
     h += '<div class="bottom"><div class="scoreline"><span>' + esc(s.t.key_score) + '</span><b>' + esc(p.score_text) + '</b></div><div class="bar"><div style="width:' + p.score + '%"></div></div>'
       + '<button class="glass btn" data-a="do=feed">' + esc(s.show_feed ? s.t.btn_back : s.t.btn_feed) + '</button></div>';
@@ -1532,6 +1648,10 @@ class Controller:
                 if self.engine.key_seq != self.key_seq:      # новый ключ или перезапуск: показываем последний пулл
                     self.key_seq, self.sel_pull, self.show_feed = self.engine.key_seq, None, False
                     self.wcl.result, self.wcl.code, self.wcl.status = {}, None, ''
+                    self._prefetched = False
+                if not getattr(self, '_prefetched', True) and self.engine.key and self.engine.active:
+                    self._prefetched = True
+                    self.wcl.prefetch(self._thr_jobs())
                 self._wcl_tick(now)
                 self.err = None
             except Exception as e:  # окно должно жить, даже если строка лога неожиданная
@@ -1564,6 +1684,73 @@ class Controller:
         self.cfg['wcl_calib'] = calib[-600:]
         save_cfg(self.cfg)
 
+    def _route(self):
+        """Ставит пуллы на карту MDT: для каждого убитого моба берёт ближайшую ещё не занятую точку этого моба."""
+        e, k = self.engine, self.engine.key
+        d = MDT.get(str(k.get('cm'))) if k else None
+        if not d:
+            return None
+        by_id = {}
+        for m in d['mobs']:
+            by_id.setdefault(str(m['id']), []).append(m)
+        used, pos, pulls, done = set(), list(d['entrance'] or [420, -280]), [], 0
+        for p in e.pulls:
+            pts, forces = [], 0
+            for npc in p.kills:
+                best = None
+                for m in by_id.get(npc, ()):
+                    for ci, c in enumerate(m['clones']):
+                        key_ = (m['id'], ci)
+                        if key_ in used:
+                            continue
+                        dist = (c[0] - pos[0]) ** 2 + (c[1] - pos[1]) ** 2
+                        if best is None or dist < best[0]:
+                            best = (dist, key_, c, m['count'])
+                if best:
+                    used.add(best[1])
+                    pts.append(best[2])
+                    forces += best[3]
+            if pts:
+                pos = [sum(c[0] for c in pts) / len(pts), sum(c[1] for c in pts) / len(pts)]
+            done += forces
+            pulls.append({'n': p.n, 'x': round(pos[0] / 840 * 100, 2), 'y': round(-pos[1] / 560 * 100, 2), 'placed': bool(pts),
+                          'forces': round(100 * forces / d['total'], 1) if d['total'] else 0, 'boss': p.boss})
+        return {'img': '/map/%s.jpg' % d['key'], 'pulls': pulls, 'total': round(100 * done / d['total'], 1) if d['total'] else 0}
+
+    def _thr_jobs(self):
+        e, k = self.engine, self.engine.key
+        d = MDT.get(str(k.get('cm'))) if k else None
+        if not d:
+            return []
+        jobs = []
+        for g in e.active:
+            pl = e.players.get(g)
+            if pl and pl.spec_id in SPEC_ORDER and pl.cls in CLS_ORDER:
+                cls_slug = CLS_NAMES['en'][CLS_ORDER.index(pl.cls)].replace(' ', '')
+                spec_slug = SPEC_NAMES['en'][SPEC_ORDER.index(pl.spec_id)].replace(' ', '')
+                jobs.append((d['name'], cls_slug, spec_slug, k['level'], 'hps' if pl.role == H else 'dps'))
+        return jobs
+
+    def _wcl_forecast(self, pl):
+        """Прогноз перцентиля Warcraft Logs по рейтингам самого Warcraft Logs, иначе по прошлым ключам игрока."""
+        e, k = self.engine, self.engine.key
+        d = MDT.get(str(k.get('cm'))) if k else None
+        if not k or not e.pulls:
+            return None, ''
+        elapsed = max(1.0, (k['t1'] or e.last_t) - k['t0'])
+        heal = pl.role == H
+        rate = sum((p.stats[pl.guid].heal if heal else p.stats[pl.guid].dmg) for p in e.pulls if pl.guid in p.stats) / elapsed
+        if d and pl.spec_id in SPEC_ORDER and pl.cls in CLS_ORDER:
+            key = '%s|%s|%s|%s|%s' % (d['name'], CLS_NAMES['en'][CLS_ORDER.index(pl.cls)].replace(' ', ''),
+                                      SPEC_NAMES['en'][SPEC_ORDER.index(pl.spec_id)].replace(' ', ''), k['level'], 'hps' if heal else 'dps')
+            hit = self.cfg.get('wcl_thr', {}).get(key)
+            if hit and hit['pts']:
+                v = wcl_from_thresholds(hit['pts'], rate)
+                if v is not None:
+                    return v, 'wcl'
+        v = wcl_predict(self.cfg.get('wcl_calib', []), pl.spec_id, self._key_rate(pl.guid, pl))
+        return v, ('own' if v is not None else '')
+
     def _key_rate(self, g, pl):
         e = self.engine
         heal = pl.role == H
@@ -1581,6 +1768,12 @@ class Controller:
                 self.sel_pull += 1
                 if self.sel_pull >= n - 1:
                     self.sel_pull = None
+            elif do == 'pullsel':
+                try:
+                    i = int(q.get('i', ['0'])[0]) - 1
+                    self.sel_pull = None if i >= n - 1 else max(0, i)
+                except ValueError:
+                    pass
             elif do == 'pick':
                 self.sel_player = q.get('g', [''])[0]
             elif do == 'feed':
@@ -1660,6 +1853,17 @@ class Controller:
             rows.append(('muted', tr('gear_none')))
         return rows
 
+    def _route_view(self, i):
+        r = self._route()
+        if not r:
+            return None
+        for k_, p in enumerate(r['pulls']):
+            p['sel'] = k_ == i
+            p['pts'] = self.engine.pulls[k_].res.get(self.sel_player, {}).get('pts', 0)
+        r['title'] = tr('route_title')
+        r['forces'] = tr('route_forces', r['pulls'][i]['forces'], r['total']) if r['pulls'] else ''
+        return r
+
     def _wcl_view(self, pl):
         w = self.wcl
         self._wcl_store()
@@ -1670,7 +1874,7 @@ class Controller:
             out['links'] = [(tr('wcl_open'), 'https://www.warcraftlogs.com/reports/%s#fight=%s' % (w.code, r[1] or 'last')),
                             (tr('wa_open'), 'https://wowanalyzer.com/report/%s/%s' % (w.code, r[1] or ''))]
             return out
-        guess = wcl_predict(self.cfg.get('wcl_calib', []), pl.spec_id, self._key_rate(pl.guid, pl))
+        guess, src = self._wcl_forecast(pl)
         if not w.ready():
             out['note'] = tr('wcl_setup')
         elif w.status.startswith('wcl_err:'):
@@ -1680,7 +1884,9 @@ class Controller:
         else:
             out['note'] = tr('wcl_wait')
         if guess is not None:
-            out['note'] = tr('wcl_forecast', guess) + ' · ' + out['note']
+            out['value'] = guess
+            out['forecast'] = True
+            out['note'] = tr('wcl_fc_wcl' if src == 'wcl' else 'wcl_fc_own') + (' · ' + out['note'] if out['note'] else '')
         if w.code:
             out['links'] = [(tr('wcl_open'), 'https://www.warcraftlogs.com/reports/%s' % w.code), (tr('wa_open'), 'https://wowanalyzer.com/report/%s' % w.code)]
         return out
@@ -1734,6 +1940,7 @@ class Controller:
                                       for x, casts in sorted(d['group'].items(), key=lambda kv: (kv[0] != d['g'], e.players[kv[0]].short))]}
                            for k, d in enumerate(p.deaths)],
                 'wcl': self._wcl_view(pl),
+                'route': self._route_view(i),
                 'score': score or 0, 'score_text': '—' if score is None else tr('of100', score),
             }
             return out
@@ -1752,6 +1959,12 @@ def make_handler(ctl):
                 if u.path == '/a':
                     ctl.action(urllib.parse.parse_qs(u.query))
                 body, kind = json.dumps(ctl.state(), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8'
+            elif u.path.startswith('/map/') and re.match(r'^/map/[A-Za-z]+\.jpg$', u.path):
+                path = os.path.join(HERE, 'data', 'mdt', 'maps', u.path[5:])
+                if not os.path.exists(path):
+                    self.send_error(404)
+                    return
+                body, kind = open(path, 'rb').read(), 'image/jpeg'
             elif u.path == '/favicon.ico':
                 self.send_response(204)
                 self.end_headers()
