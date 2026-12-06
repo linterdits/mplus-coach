@@ -2129,6 +2129,7 @@ details small{display:block}
 .scat-l{font-size:13px;color:#D6CEE8;line-height:1.5}
 .smid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .spanel{background:rgba(var(--panel),.72);backdrop-filter:blur(10px);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.stat,.panel,.sscore,.scat,.spanel{background:linear-gradient(140deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.08) 36%,rgba(255,255,255,.02) 100%),rgba(var(--panel),.5);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.06),0 12px 32px rgba(28,16,52,.30);border-radius:16px}
 .cforces{align-self:stretch;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:10px;text-align:left}
 .cf-head{display:flex;align-items:baseline;gap:12px}.cf-label{flex:1;font-size:13px;color:#D6CEE8;letter-spacing:.3px}
 .cf-foot{display:flex;align-items:center;gap:8px;font-size:13px;color:#D6CEE8}.cf-foot b{color:#B8E3F2;font-size:15px}.cf-dot{width:10px;height:10px;border-radius:3px;background:#B8E3F2;box-shadow:0 0 6px rgba(184,227,242,.8)}.cf-total small{font-size:13px;font-weight:400;color:#D6CEE8}
@@ -2222,7 +2223,7 @@ function applyTheme(t) {
   r.setProperty('--accent', 'rgb(' + mix(bg, [255, 255, 255], .5).join(',') + ')');
   r.setProperty('--font', "'" + t.font + "'");
 }
-let wasWide = false, narrowSize = null;
+let wasWide = false, narrowSize = null, combatSize = null;
 const openX = new Set(), xCache = {};
 function feedRow(f, g, klass) {
   const pts = f[2] ? '<b class="' + cls(f[2]) + '">' + sign(f[2]) + '</b>' : '';
@@ -2270,7 +2271,7 @@ function render(s) {
     + (s.up.status ? '<small style="padding:2px 10px;opacity:.75">' + esc(s.up.status) + '</small>' : '') + '</div>';
   if (s.update) h += '<div class="panel" style="flex-direction:row;align-items:center;justify-content:space-between;padding:8px 12px"><small>' + esc(s.update.text) + '</small><button class="glass btn" data-a="do=update">' + esc(s.t.upd_get) + '</button></div>';
   if (s.combat) {
-    h += '<div class="panel" style="align-items:center;text-align:center;padding:28px 14px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small>' + (s.forces ? '<div class="cforces"><div class="cf-head"><span class="cf-label">' + esc(s.t.cf_label) + '</span><span class="cf-total' + (s.forces.frac >= 1 ? ' full' : '') + '">' + esc(s.forces.total) + ' <small>' + esc(s.t.cf_of) + '</small></span></div>'
+    h += '<div class="panel" style="align-items:center;text-align:center;padding:20px 16px"><h2 style="font-size:18px">' + esc(s.t.combat_title) + '</h2><small>' + esc(s.t.combat_note) + '</small>' + (s.forces ? '<div class="cforces"><div class="cf-head"><span class="cf-label">' + esc(s.t.cf_label) + '</span><span class="cf-total' + (s.forces.frac >= 1 ? ' full' : '') + '">' + esc(s.forces.total) + ' <small>' + esc(s.t.cf_of) + '</small></span></div>'
       + '<div class="cf-bar"><i class="cf-done" style="width:' + (s.forces.done * 100) + '%"></i><i class="cf-now" style="left:' + (s.forces.done * 100) + '%;width:' + ((s.forces.frac - s.forces.done) * 100) + '%"></i></div>'
       + '<div class="cf-foot"><span class="cf-dot"></span>' + esc(s.t.cf_pull) + ' <b>' + esc(s.forces.pull) + '</b></div></div>' : '') + '</div>';
   } else if (!s.pull) {
@@ -2363,6 +2364,19 @@ function render(s) {
       else if (narrowSize) window.resizeTo(narrowSize[0], narrowSize[1]);
     } catch (e) {}
   }
+  // в бою окно ужимается по высоте до плашки, после боя возвращается прежний размер
+  try {
+    if (s.combat) {
+      if (!combatSize) combatSize = [window.outerWidth, window.outerHeight];
+      const kids = [...document.querySelectorAll('.wrap > *')];
+      const bottom = Math.max(...kids.map(el => el.getBoundingClientRect().bottom)) + 18;
+      const want = Math.round(bottom + (window.outerHeight - window.innerHeight));
+      if (Math.abs(window.outerHeight - want) > 6) window.resizeTo(window.outerWidth, want);
+    } else if (combatSize) {
+      window.resizeTo(combatSize[0], combatSize[1]);
+      combatSize = null;
+    }
+  } catch (e) {}
 }
 async function call(q) { try { render(await (await fetch(q)).json()); } catch (e) {} }
 let themeTimer = 0;
