@@ -67,6 +67,8 @@ From top to bottom:
 
 Trinkets in bags are visible for every group member who also runs M+ Coach. Out of combat, the addons share equipped and bag trinkets with each other. The game writes this data to disk on `/reload` or logout, so other players' bags show up in the program after your first `/reload`. For players without M+ Coach, only equipped gear from the combat log is visible.
 
+Gear swaps are visible for the whole group, even without the addon. The game writes every player's gear to the log at the start of the key and before each boss. The program compares these records and shows in the gear block and the feed what changed before the key (since the previous key or boss) and before which boss. A swap made between two trash pulls only shows up at the next boss.
+
 The `‹` and `›` buttons flip through pulls. When a new pull starts, the window jumps to it.
 
 ## Scoring

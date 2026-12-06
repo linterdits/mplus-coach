@@ -296,6 +296,17 @@ STR = {
     'slot_10': ('кільце 1', 'ring 1', 'Ring 1', 'anello 1', 'anneau 1', '戒指 1', 'кольцо 1'),
     'slot_11': ('кільце 2', 'ring 2', 'Ring 2', 'anello 2', 'anneau 2', '戒指 2', 'кольцо 2'),
     'slot_15': ('зброя', 'weapon', 'Waffe', 'arma', 'arme', '武器', 'оружие'),
+    'slot_0': ('голова', 'head', 'Kopf', 'testa', 'tête', '头部', 'голова'),
+    'slot_2': ('плечі', 'shoulders', 'Schultern', 'spalle', 'épaules', '肩部', 'плечи'),
+    'slot_5': ('пояс', 'waist', 'Taille', 'cintura', 'taille', '腰带', 'пояс'),
+    'slot_8': ('зап’ястя', 'wrists', 'Handgelenke', 'polsi', 'poignets', '护腕', 'запястья'),
+    'slot_9': ('кисті', 'hands', 'Hände', 'mani', 'mains', '手套', 'кисти рук'),
+    'slot_12': ('аксесуар 1', 'trinket 1', 'Schmuck 1', 'monile 1', 'bijou 1', '饰品 1', 'аксессуар 1'),
+    'slot_13': ('аксесуар 2', 'trinket 2', 'Schmuck 2', 'monile 2', 'bijou 2', '饰品 2', 'аксессуар 2'),
+    'slot_14': ('плащ', 'back', 'Rücken', 'mantello', 'dos', '披风', 'плащ'),
+    'slot_16': ('ліва рука', 'off hand', 'Nebenhand', 'mano secondaria', 'main gauche', '副手', 'левая рука'),
+    'swap_key': ('Заміна перед ключем, %s: %s → %s', 'Swapped before the key, %s: %s → %s', 'Vor dem Schlüssel gewechselt, %s: %s → %s', 'Cambiato prima della chiave, %s: %s → %s', 'Changé avant la clé, %s : %s → %s', '钥石前更换 %s：%s → %s', 'Замена перед ключом, %s: %s → %s'),
+    'swap_boss': ('Заміна перед «%s», %s: %s → %s', 'Swapped before “%s”, %s: %s → %s', 'Vor „%s“ gewechselt, %s: %s → %s', 'Cambiato prima di «%s», %s: %s → %s', 'Changé avant « %s », %s : %s → %s', '在「%s」前更换 %s：%s → %s', 'Замена перед «%s», %s: %s → %s'),
     'slot_1': ('шия', 'neck', 'Hals', 'collo', 'cou', '项链', 'шея'),
     'bag_trinkets': ('Аксесуари в сумках: %s', 'Trinkets in bags: %s', 'Schmuckstücke in den Taschen: %s', 'Monili nelle borse: %s', 'Bijoux dans les sacs : %s', '背包中的饰品：%s', 'Аксессуары в сумках: %s'),
     'bag_better': ('У сумках є аксесуар вищого рівня: %s', 'A higher item level trinket is in your bags: %s', 'In den Taschen liegt ein Schmuckstück mit höherer Stufe: %s', 'Nelle borse c’è un monile di livello più alto: %s', 'Un bijou de niveau supérieur est dans tes sacs : %s', '背包里有更高装等的饰品：%s', 'В сумках есть аксессуар выше уровнем: %s'),
@@ -420,6 +431,8 @@ class Player:
         self.cls, self.spec, self.role = '?', '', None
         self.spec_id = 0
         self.prep = None   # dict(ilvl, ench=[слоты], gems=[слоты], trinkets=[(id, ilvl)])
+        self.worn = None   # [(id, ilvl)] по слотам из последнего COMBATANT_INFO
+        self.swaps = []    # (время, перед боссом или '', слот, (id, ilvl) было, (id, ilvl) стало)
 
     @property
     def short(self):
@@ -593,7 +606,7 @@ class Engine:
             self._finalize(cur.last)
         try:
             if f[0] == 'COMBATANT_INFO':
-                self._gear(f[1], line)
+                self._gear(f[1], line, t)
             self._event(f[0], f, t)
         except (IndexError, ValueError):
             self.errors += 1
@@ -769,6 +782,8 @@ class Engine:
             self.pulls = []
             self.key = {'name': f[1], 'inst': f[2], 'cm': f[3], 'level': f[4], 't0': t, 't1': None, 'ok': None}
             self.active, self.melee_total, self.casting, self.left = set(), Counter(), {}, False
+            for _p in self.players.values():
+                _p.swaps = []
             self.key_seq += 1
             self.version += 1
         elif ev == 'ZONE_CHANGE':
@@ -787,7 +802,7 @@ class Engine:
                 self.key['t1'], self.key['ok'] = t, f[2] == '1'
                 self.version += 1
 
-    def _gear(self, guid, raw):
+    def _gear(self, guid, raw, t=0.0):
         items = [(int(a), int(b), [x for x in c.split(',') if x and x != '0'], [x for x in e.split(',') if x and x != '0']) for a, b, c, _d, e in GEAR.findall(raw)]
         if len(items) < 16:
             return
@@ -801,7 +816,36 @@ class Engine:
             'gems': [i for i in GEM_SLOTS if items[i][0] and not items[i][3]],
             'trinkets': [(it[0], it[1]) for it in items[12:14] if it[0]],
         }
+        # Игра пишет COMBATANT_INFO в начале ключа и перед каждым боссом. Сравниваем с прошлой записью,
+        # чтобы увидеть смену вещей: перед ключом (с прошлого ключа или босса) и между боссами.
+        now = [(it[0], it[1]) for it in items[:17]]
+        if pl.worn:
+            boss = self.cur.name if (self.cur is not None and self.cur.boss) else ''
+            before = len(pl.swaps)
+            for i in range(17):
+                if i == 3 or now[i] == pl.worn[i] or not (now[i][0] or pl.worn[i][0]):
+                    continue
+                # кольца и аксессуары могут просто поменяться местами: это не смена
+                pair = {10: 11, 11: 10, 12: 13, 13: 12}.get(i)
+                if pair is not None and now[i] == pl.worn[pair] and now[pair] == pl.worn[i]:
+                    continue
+                pl.swaps.append((t, str(boss), i, pl.worn[i], now[i]))
+            if len(pl.swaps) > before and self.cur is not None and guid in self.players:
+                for sw in pl.swaps[before:]:
+                    self.cur.stats[guid].feed.append((t, 0, self.swap_text(sw)))
+        pl.worn = now
         self.version += 1
+
+    @staticmethod
+    def swap_text(sw, names=None):
+        _t, boss, slot, old, new = sw
+        def nm(x):
+            if not x[0]:
+                return '—'
+            return '%s (%d)' % ((names or {}).get(x[0]) or '#%d' % x[0], x[1])
+        if boss:
+            return L('swap_boss', boss, L('slot_%d' % slot), nm(old), nm(new))
+        return L('swap_key', L('slot_%d' % slot), nm(old), nm(new))
 
     def _remember_name(self, sid, name, t):
         for k in ('avoid', 'dispel', 'kick', 'cc'):
@@ -2081,6 +2125,10 @@ class Controller:
             rows.append(('muted', tr('bag_none')))
         elif mine is None:
             rows.append(('muted', tr('bag_other_none')))
+        if pl.swaps:
+            names = {x[2]: x[4] for x in mine or () if x[4]}
+            for sw in pl.swaps[-4:]:
+                rows.append(('', str(Engine.swap_text(sw, names))))
         if not rows:
             rows.append(('muted', tr('gear_none')))
         return rows
